@@ -780,7 +780,7 @@
       <div class="brand-title">
         <h1>
           <span>مكتب تركيبة 3D</span>
-          <span id="mode-badge" class="mode-pill live">ربط n8n حي</span>
+          <span id="mode-badge" class="mode-pill live">المحرك الدائم حي</span>
         </h1>
         <div class="brand-sub">Tarkiba_AI_Office • عزل تام • العبور</div>
       </div>
@@ -822,7 +822,7 @@
     <div class="sheet-tabs">
       <button class="tab-btn active" data-tab="dispatch" type="button">توزيع المهام</button>
       <button class="tab-btn" data-tab="state" type="button">السجل والمخزن</button>
-      <button class="tab-btn" data-tab="sync" type="button">ربط n8n</button>
+      <button class="tab-btn" data-tab="sync" type="button">الربط والإعدادات</button>
     </div>
 
     <div class="sheet-body">
@@ -883,8 +883,20 @@
               <div class="form-title">وضع التشغيل الحالي</div>
               <div class="flow-btn-desc">بدّل بين المحاكاة الفورية والربط الحي مع n8n</div>
             </div>
-            <button id="btn-toggle-mode" class="toggle-btn active" type="button">Live n8n Mode</button>
+            <button id="btn-toggle-mode" class="toggle-btn active" type="button">Live Mode</button>
           </div>
+        </div>
+
+        <div class="form-box">
+          <div class="form-title">المحرك النشط</div>
+          <select id="engine-select" class="input-ctrl">
+            <option value="apps_script_permanent">المحرك الدائم — Google Apps Script (افتراضي)</option>
+            <option value="n8n_cloud">n8n Cloud</option>
+          </select>
+          <input id="apps-script-url-input" class="input-ctrl" type="url" dir="ltr" placeholder="APPS_SCRIPT_WEBAPP_URL" />
+          <div class="form-title" style="margin-top:8px">Office Secret PIN</div>
+          <input id="office-pin-input" class="input-ctrl" type="password" dir="ltr" autocomplete="off" inputmode="numeric" placeholder="اكتب الـ PIN (بيتحفظ على الموبايل ده بس)" />
+          <div id="pin-status" class="flow-btn-desc">لم يتم حفظ PIN بعد — مطلوب قبل أي إرسال حي</div>
         </div>
 
         <div class="form-box">
@@ -953,6 +965,11 @@
       const ORDERS_WEBHOOK_URL = 'https://tarkiba.app.n8n.cloud/webhook/tarkiba-office-orders';
       const CAMPAIGN_WEBHOOK_URL = 'https://tarkiba.app.n8n.cloud/webhook/tarkiba-office-campaign';
       const CAMPAIGN_EVENTS = ['market_offer_flow'];
+      const APPS_SCRIPT_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxBhRDNMBy4OXwrOo3rGFaRuwwfI0J2JH6a9IHd_4CUkBEkJphggPt9lpKBclLIzEl0wg/exec';
+      const ENGINES = ['apps_script_permanent', 'n8n_cloud'];
+      const PIN_KEY = 'tarkiba_ai_office_pin_v1'; // PIN lives only in this device's localStorage, never in the code
+      function getPin() { try { return localStorage.getItem(PIN_KEY) || ''; } catch (e) { return ''; } }
+      function setPin(v) { try { if (v) localStorage.setItem(PIN_KEY, v); else localStorage.removeItem(PIN_KEY); } catch (e) {} }
 
       function createDefaultState() {
         return {
@@ -1098,13 +1115,15 @@
             const c = JSON.parse(raw) || {};
             return {
               mode: c.mode || 'live',
+              engine: ENGINES.indexOf(c.engine) !== -1 ? c.engine : 'apps_script_permanent',
+              appsScriptUrl: c.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL,
               webhookUrl: c.webhookUrl || ORDERS_WEBHOOK_URL,
               campaignWebhookUrl: c.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL,
               stateUrl: c.stateUrl || ''
             };
           }
         } catch (e) {}
-        return { mode: 'live', webhookUrl: ORDERS_WEBHOOK_URL, campaignWebhookUrl: CAMPAIGN_WEBHOOK_URL, stateUrl: '' };
+        return { mode: 'live', engine: 'apps_script_permanent', appsScriptUrl: APPS_SCRIPT_WEBAPP_URL, webhookUrl: ORDERS_WEBHOOK_URL, campaignWebhookUrl: CAMPAIGN_WEBHOOK_URL, stateUrl: '' };
       }
 
       function saveConfig() {
@@ -1571,34 +1590,62 @@
         return id;
       }
 
+      function openSyncTabForPin() {
+        const btn = document.querySelector('.tab-btn[data-tab="sync"]');
+        if (btn) btn.click();
+        const el = document.getElementById('office-pin-input');
+        if (el) setTimeout(() => el.focus(), 150);
+      }
+
       async function sendToWebhookIfLive(eventType, payload) {
         if (syncConfig.mode !== 'live') return false;
         const isCampaign = CAMPAIGN_EVENTS.indexOf(eventType) !== -1;
-        const url = (isCampaign
-          ? (syncConfig.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL)
-          : (syncConfig.webhookUrl || ORDERS_WEBHOOK_URL)).trim();
+        const route = isCampaign ? 'campaign' : 'orders';
+        const engine = syncConfig.engine || 'apps_script_permanent';
+        const url = (engine === 'n8n_cloud'
+          ? (isCampaign ? (syncConfig.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL) : (syncConfig.webhookUrl || ORDERS_WEBHOOK_URL))
+          : (syncConfig.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL)).trim();
         if (!url.startsWith('https://')) {
-          showToast('تأكد من إدخال رابط n8n يبدأ بـ https:// في تبويب الربط');
+          showToast('تأكد إن رابط المحرك يبدأ بـ https:// في تبويب الربط');
           return false;
         }
+        const pin = getPin();
+        if (!pin) {
+          showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول قبل الإرسال');
+          addLog('تم إيقاف الإرسال: مفيش PIN محفوظ على الجهاز ده.', 'warn');
+          openSyncTabForPin();
+          return false;
+        }
+        const engineLabel = engine === 'n8n_cloud' ? 'n8n Cloud' : 'المحرك الدائم (Apps Script)';
         try {
           const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               project: 'Tarkiba_AI_Office',
+              route: route,
               event: eventType,
+              secret_pin: pin,
               timestamp: new Date().toISOString(),
               payload: payload,
               office_state: officeState
             })
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
-          addLog('تم إرسال الحدث (' + eventType + ') بنجاح إلى n8n Webhook.', 'ok');
+          let data = null;
+          try { data = JSON.parse(await res.text()); } catch (e) {}
+          if (data && data.status === 'UNAUTHORIZED_REQUEST') {
+            addLog('الطلب اترفض: UNAUTHORIZED_REQUEST — الـ PIN غلط أو ناقص.', 'warn');
+            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط');
+            openSyncTabForPin();
+            return false;
+          }
+          const st = data && data.status ? ' — الحالة: ' + data.status : '';
+          addLog('تم إرسال الحدث (' + eventType + ') إلى ' + engineLabel + st, 'ok');
           return true;
         } catch (err) {
-          addLog('تعذر الوصول لـ n8n الآن — تم تشغيل المحاكاة المحلية تلقائياً.', 'warn');
-          showToast('تعذر الاتصال بـ n8n، تم التشغيل في وضع المحاكاة');
+          addLog('تعذر الوصول لـ ' + engineLabel + ' الآن — تم تشغيل المحاكاة المحلية تلقائياً.', 'warn');
+          showToast('تعذر الاتصال بالمحرك، تم التشغيل في وضع المحاكاة');
           return false;
         }
       }
@@ -2017,15 +2064,32 @@
       const webhookInput = document.getElementById('webhook-url-input');
       const stateUrlInput = document.getElementById('state-url-input');
       const campaignInput = document.getElementById('campaign-url-input');
+      const engineSelect = document.getElementById('engine-select');
+      const appsScriptInput = document.getElementById('apps-script-url-input');
+      const pinInput = document.getElementById('office-pin-input');
+      const pinStatus = document.getElementById('pin-status');
+      function syncPinUI() {
+        pinInput.value = '';
+        pinStatus.textContent = getPin() ? 'تم حفظ PIN على الجهاز ده ✅ (اكتب جديد لتغييره)' : 'لم يتم حفظ PIN بعد — مطلوب قبل أي إرسال حي';
+      }
+      engineSelect.addEventListener('change', () => {
+        syncConfig.engine = engineSelect.value;
+        saveConfig();
+        syncConfigUI();
+        showToast(engineSelect.value === 'n8n_cloud' ? 'المحرك النشط: n8n Cloud' : 'المحرك النشط: المحرك الدائم Apps Script');
+      });
 
       function syncConfigUI() {
         webhookInput.value = syncConfig.webhookUrl || '';
         campaignInput.value = syncConfig.campaignWebhookUrl || '';
+        engineSelect.value = syncConfig.engine || 'apps_script_permanent';
+        appsScriptInput.value = syncConfig.appsScriptUrl || '';
+        syncPinUI();
         stateUrlInput.value = syncConfig.stateUrl || '';
         const isLive = syncConfig.mode === 'live';
-        btnToggleMode.textContent = isLive ? 'Live n8n Mode' : 'Demo Mode';
+        btnToggleMode.textContent = isLive ? 'Live Mode' : 'Demo Mode';
         btnToggleMode.classList.toggle('active', isLive);
-        modeBadge.textContent = isLive ? 'ربط n8n حي' : 'محاكاة Demo';
+        modeBadge.textContent = isLive ? (syncConfig.engine === 'n8n_cloud' ? 'ربط n8n حي' : 'المحرك الدائم حي') : 'محاكاة Demo';
         modeBadge.classList.toggle('live', isLive);
       }
 
@@ -2039,9 +2103,14 @@
       document.getElementById('btn-save-sync').addEventListener('click', () => {
         syncConfig.webhookUrl = webhookInput.value.trim() || ORDERS_WEBHOOK_URL;
         syncConfig.campaignWebhookUrl = campaignInput.value.trim() || CAMPAIGN_WEBHOOK_URL;
+        syncConfig.engine = engineSelect.value;
+        syncConfig.appsScriptUrl = appsScriptInput.value.trim() || APPS_SCRIPT_WEBAPP_URL;
+        const newPin = pinInput.value.trim();
+        if (newPin) setPin(newPin);
         syncConfig.stateUrl = stateUrlInput.value.trim();
         saveConfig();
-        showToast('تم حفظ روابط الربط السحابي');
+        syncConfigUI();
+        showToast(newPin ? 'تم حفظ الإعدادات والـ PIN على الجهاز ده' : 'تم حفظ إعدادات الربط');
       });
 
       document.getElementById('btn-pull-state').addEventListener('click', async () => {
