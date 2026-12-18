@@ -860,7 +860,9 @@
       <!-- Tab 2: Live Log & State -->
       <div id="pane-state" class="tab-pane">
         <div>
-          <div class="section-sub">مخزون المكتب المستقل (catalog_snapshot)</div>
+          <div class="section-sub">أصناف المحل الحقيقية (من المحرك الدائم)</div>
+          <input id="catalog-search-input" class="input-ctrl" type="search" dir="rtl" autocomplete="off" placeholder="ابحث باسم الصنف أو الكود… (مثلاً: صابون، شامبو)" style="margin-bottom:6px" />
+          <div id="catalog-status" class="stock-meta" style="margin-bottom:6px"></div>
           <div id="stock-list" class="stock-list"></div>
         </div>
 
@@ -999,11 +1001,7 @@
             art_director_impeccable: { status: 'IDLE', current_task: null, last_handoff_to: null },
             hr_agency: { status: 'IDLE', current_task: null, last_handoff_to: null }
           },
-          catalog_snapshot: [
-            { sku: 'DET-001', name: 'صابون سائل تركيبة سوبر (كيلو)', category: 'منظفات', cost: 11, price: 18, stock_qty: 150, min_alert: 30 },
-            { sku: 'COS-001', name: 'شاور جل معطر عبوة 500 مل', category: 'تجميل', cost: 35, price: 55, stock_qty: 40, min_alert: 10 },
-            { sku: 'ACC-001', name: 'طقم إكسسوار ستانلس مطلي', category: 'إكسسوارات', cost: 65, price: 110, stock_qty: 25, min_alert: 5 }
-          ],
+          catalog_snapshot: [],
           approval_queue: [],
           customer_memory: {}
         };
@@ -1095,6 +1093,8 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.agents_registry && parsed.catalog_snapshot) {
+              const DEMO_SKUS = ['DET-001', 'COS-001', 'ACC-001'];
+              parsed.catalog_snapshot = (parsed.catalog_snapshot || []).filter((p) => DEMO_SKUS.indexOf(p.sku) === -1);
               return parsed;
             }
           }
@@ -1567,16 +1567,104 @@
         renderApprovalsModal();
       }
 
+      let liveCatalog = [];
+      let catalogLoadedOnce = false;
+      function escHtml(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function pickField(o, keys) {
+        for (let i = 0; i < keys.length; i++) {
+          if (o[keys[i]] !== undefined && o[keys[i]] !== null && o[keys[i]] !== '') return o[keys[i]];
+        }
+        return '';
+      }
+      function normalizeCatalog(data) {
+        let list = Array.isArray(data) ? data
+          : (data && (data.items || data.results || data.products || data.catalog || data.data || (data.payload && (data.payload.items || data.payload.results)))) || [];
+        if (!Array.isArray(list)) list = [];
+        return list.map((o) => {
+          const stock = Number(String(pickField(o, ['stock', 'current_stock', 'Current_Stock', 'stock_qty', 'qty', 'quantity', 'المخزون'])).replace(/[^0-9.\-]/g, ''));
+          const minA = Number(String(pickField(o, ['min_alert', 'Min_Alert', 'minAlert'])).replace(/[^0-9.\-]/g, ''));
+          return {
+            sku: pickField(o, ['sku', 'SKU', 'code', 'id', 'الكود']),
+            name: pickField(o, ['name', 'Product_Name', 'product_name', 'title', 'الصنف', 'اسم الصنف']),
+            price: pickField(o, ['price', 'Price_EGP', 'price_egp', 'sale_price', 'السعر']),
+            stock: isNaN(stock) ? null : stock,
+            min_alert: isNaN(minA) ? null : minA,
+            status: pickField(o, ['status', 'Stock_Status', 'stock_status'])
+          };
+        });
+      }
+
       function renderStock() {
         const box = document.getElementById('stock-list');
-        box.innerHTML = officeState.catalog_snapshot.map((item) => {
-          const isLow = item.stock_qty <= item.min_alert;
+        if (!box) return;
+        if (!liveCatalog.length) {
+          box.innerHTML = '<div class="log-item">' + (getPin()
+            ? (catalogLoadedOnce ? 'مفيش أصناف مطابقة للبحث ده.' : 'اضغط «تحديث الحالة الآن» أو ابحث لعرض الأصناف الحقيقية.')
+            : 'احفظ الـ Office Secret PIN في تبويب الربط عشان تظهر أصناف المحل الحقيقية.') + '</div>';
+          return;
+        }
+        box.innerHTML = liveCatalog.map((item) => {
+          const isLow = item.stock !== null && item.min_alert !== null && item.stock <= item.min_alert;
+          const stockTxt = item.stock === null ? (item.status || '—') : (item.stock + (isLow ? ' ⚠ نواقص' : ' متاح'));
           return '<div class="stock-card ' + (isLow ? 'low' : '') + '">' +
-            '<div><div><strong>' + item.name + '</strong></div>' +
-            '<div class="stock-meta">' + item.sku + ' • سعر: ' + item.price + ' ج • تكلفة: ' + item.cost + ' ج</div></div>' +
-            '<div class="stock-qty">' + item.stock_qty + (isLow ? ' ⚠ نواقص' : ' متاح') + '</div>' +
+            '<div><div><strong>' + escHtml(item.name || item.sku) + '</strong></div>' +
+            '<div class="stock-meta">' + escHtml(item.sku) + (item.price !== '' ? ' • سعر: ' + escHtml(item.price) + ' ج' : '') + '</div></div>' +
+            '<div class="stock-qty">' + escHtml(stockTxt) + '</div>' +
           '</div>';
         }).join('');
+      }
+
+      let catalogReqSeq = 0;
+      async function searchCatalog(query, opts) {
+        opts = opts || {};
+        const statusEl = document.getElementById('catalog-status');
+        const pin = getPin();
+        if (!pin) {
+          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول'); openSyncTabForPin(); }
+          renderStock();
+          return;
+        }
+        const url = (syncConfig.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL).trim();
+        const seq = ++catalogReqSeq;
+        if (statusEl) statusEl.textContent = query ? ('جاري البحث عن «' + query + '»…') : 'جاري تحميل أول 15 صنف…';
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              project: 'Tarkiba_AI_Office',
+              route: 'catalog_search',
+              event: 'catalog_search',
+              secret_pin: pin,
+              query: query || '',
+              limit: 15,
+              timestamp: new Date().toISOString(),
+              payload: { query: query || '', limit: 15 }
+            })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          let data = null;
+          try { data = JSON.parse(await res.text()); } catch (e) {}
+          if (seq !== catalogReqSeq) return;
+          if (data && data.status === 'UNAUTHORIZED_REQUEST') {
+            if (statusEl) statusEl.textContent = 'الـ PIN مرفوض (UNAUTHORIZED_REQUEST)';
+            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط');
+            openSyncTabForPin();
+            return;
+          }
+          liveCatalog = normalizeCatalog(data).slice(0, query ? 50 : 15);
+          catalogLoadedOnce = true;
+          if (statusEl) statusEl.textContent = liveCatalog.length
+            ? ('عدد الأصناف المعروضة: ' + liveCatalog.length + (query ? ' — نتيجة «' + query + '»' : ' — أول 15 صنف'))
+            : (data && data.message ? data.message : 'مفيش نتائج');
+          renderStock();
+        } catch (err) {
+          if (seq !== catalogReqSeq) return;
+          if (statusEl) statusEl.textContent = 'تعذر الوصول للمحرك الدائم الآن';
+          showToast('تعذر تحميل الأصناف من المحرك الدائم');
+        }
       }
 
       function renderLogs() {
@@ -1606,10 +1694,11 @@
         if (el) setTimeout(() => el.focus(), 150);
       }
 
-      async function sendToWebhookIfLive(eventType, payload) {
+      async function sendToWebhookIfLive(eventType, payload, extraBody) {
         if (syncConfig.mode !== 'live') return false;
+        extraBody = extraBody || {};
         const isCampaign = CAMPAIGN_EVENTS.indexOf(eventType) !== -1;
-        const route = isCampaign ? 'campaign' : 'orders';
+        const route = extraBody.route || (isCampaign ? 'campaign' : 'orders');
         const engine = syncConfig.engine || 'apps_script_permanent';
         const url = (engine === 'n8n_cloud'
           ? (isCampaign ? (syncConfig.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL) : (syncConfig.webhookUrl || ORDERS_WEBHOOK_URL))
@@ -1630,7 +1719,7 @@
           const res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
+            body: JSON.stringify(Object.assign({}, extraBody, {
               project: 'Tarkiba_AI_Office',
               route: route,
               event: eventType,
@@ -1638,7 +1727,7 @@
               timestamp: new Date().toISOString(),
               payload: payload,
               office_state: officeState
-            })
+            }))
           });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           let data = null;
@@ -1942,7 +2031,10 @@
         spawnHandoffLine('hub', agentId, AGENT_META[agentId].accent, 2200);
         addLog('تكليف مباشر لـ ' + AGENT_META[agentId].name + ': ' + taskText, 'info');
         showToast('تم توجيه المهمة إلى ' + AGENT_META[agentId].name);
-        sendToWebhookIfLive('custom_agent_task', { agentId, task: taskText });
+        const ORDER_AGENTS = ['secretary_openclaw', 'ops_n8n'];
+        const taskExtra = { message: taskText, task: taskText, agentId: agentId };
+        if (ORDER_AGENTS.indexOf(agentId) !== -1) taskExtra.route = 'orders';
+        sendToWebhookIfLive('custom_agent_task', { agentId, task: taskText, message: taskText }, taskExtra);
 
         scheduleStep(() => {
           if (officeState.agents_registry[agentId].status === 'WORKING') {
@@ -2123,9 +2215,11 @@
       });
 
       document.getElementById('btn-pull-state').addEventListener('click', async () => {
+        const csi = document.getElementById('catalog-search-input');
+        if (csi) csi.value = '';
+        searchCatalog('', { silent: false });
         const url = stateUrlInput.value.trim();
         if (!url.startsWith('https://')) {
-          showToast('أدخل رابط HTTPS صحيح لملف OFFICE_STATE.json أولاً');
           return;
         }
         try {
@@ -2143,6 +2237,25 @@
           showToast('تعذر سحب الملف من الرابط — تحقق من إعدادات CORS أو الرابط');
         }
       });
+
+      // Live catalog search (route: catalog_search on the permanent engine)
+      (function () {
+        const csi = document.getElementById('catalog-search-input');
+        let t = null;
+        csi.addEventListener('input', () => {
+          clearTimeout(t);
+          const q = csi.value.trim();
+          t = setTimeout(() => searchCatalog(q, { silent: false }), 450);
+        });
+        csi.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { clearTimeout(t); searchCatalog(csi.value.trim(), { silent: false }); }
+        });
+        const stateTabBtn = document.querySelector('.tab-btn[data-tab="state"]');
+        if (stateTabBtn) stateTabBtn.addEventListener('click', () => {
+          if (getPin() && !csi.value.trim()) searchCatalog('', { silent: true });
+          else renderStock();
+        });
+      })();
 
       // Modal close buttons & backdrop clicks
       document.querySelectorAll('[data-close]').forEach((btn) => {
