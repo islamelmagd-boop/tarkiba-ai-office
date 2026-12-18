@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مكتب تركيبة الافتراضي 3D — Tarkiba AI Office</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --surface: rgba(15, 23, 42, 0.92);
+      --surface-solid: #0f172a;
+      --surface-elevated: #1e293b;
+      --border: rgba(148, 163, 184, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.28);
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.32);
+      --slate: #64748b;
+      --cyan: #0ea5e9;
+      --fuchsia: #d946ef;
+      --red: #ef4444;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Segoe UI', Tahoma, 'Helvetica Neue', Arial, sans-serif;
+      direction: rtl;
+    }
+
+    /* 3D Canvas Container */
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* 3D Projected Arabic Labels Layer */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .agent-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 9px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: border-color 0.25s, transform 0.2s, box-shadow 0.25s;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+
+    .agent-label:active {
+      transform: translate(-50%, -100%) scale(0.95);
+    }
+
+    .agent-label.status-WORKING {
+      border-color: var(--green);
+      box-shadow: 0 0 14px var(--green-glow);
+    }
+
+    .agent-label.status-WAITING_APPROVAL {
+      border-color: var(--amber);
+      box-shadow: 0 0 16px var(--amber-glow);
+      animation: labelPulse 1.4s infinite ease-in-out;
+    }
+
+    @keyframes labelPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.85); }
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--slate);
+    }
+
+    .status-WORKING .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .status-WAITING_APPROVAL .status-dot {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .agent-label-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .agent-label-state {
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+
+    .status-WORKING .agent-label-state { color: #6ee7b7; }
+    .status-WAITING_APPROVAL .agent-label-state { color: #fcd34d; }
+
+    /* Top HUD Bar */
+    .top-hud {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      left: 10px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title h1 {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .mode-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+    }
+
+    .mode-pill.live {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      position: relative;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 12px;
+      height: 40px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      font-family: inherit;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.has-alerts {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+      animation: labelPulse 1.5s infinite;
+    }
+
+    .badge-count {
+      background: var(--amber);
+      color: #090d16;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+    }
+
+    /* Camera Presets & Status Strip */
+    .cam-strip {
+      position: fixed;
+      top: 66px;
+      right: 10px;
+      left: 10px;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .cam-pills {
+      display: flex;
+      gap: 5px;
+      pointer-events: auto;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .cam-pills::-webkit-scrollbar { display: none; }
+
+    .cam-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .cam-btn.active, .cam-btn:hover {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: var(--cyan);
+      color: var(--text-main);
+    }
+
+    .legend-pill {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 10.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+    }
+
+    .leg-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* Bottom Sheet */
+    .bottom-sheet {
+      position: fixed;
+      right: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 25;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.5);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      max-height: 74vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bottom-sheet.collapsed {
+      transform: translateY(calc(100% - 62px));
+    }
+
+    .sheet-handle-bar {
+      padding: 10px 16px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .handle-pill {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    .sheet-header-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .sheet-toggle-hint {
+      font-size: 11px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    /* Tabs */
+    .sheet-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 10px 14px 6px;
+    }
+
+    .tab-btn {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: rgba(14, 165, 233, 0.2);
+      border-color: var(--cyan);
+      color: var(--text-main);
+    }
+
+    .sheet-body {
+      padding: 10px 14px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* Action Grid */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .flow-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+      text-align: right;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: inherit;
+      transition: border-color 0.2s, transform 0.15s, background 0.2s;
+    }
+
+    .flow-btn:active {
+      transform: scale(0.97);
+    }
+
+    .flow-btn.primary { border-color: rgba(16, 185, 129, 0.45); }
+    .flow-btn.warn { border-color: rgba(245, 158, 11, 0.5); }
+    .flow-btn.accent { border-color: rgba(217, 70, 239, 0.45); }
+    .flow-btn.info { border-color: rgba(14, 165, 233, 0.45); }
+
+    .flow-btn-title {
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .flow-btn-desc {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Form Controls */
+    .form-box {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input-ctrl, .select-ctrl {
+      width: 100%;
+      background: #090d16;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input-ctrl:focus, .select-ctrl:focus {
+      border-color: var(--cyan);
+    }
+
+    .btn-solid {
+      background: var(--cyan);
+      color: #090d16;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    .btn-solid.green { background: var(--green); color: #052e16; }
+    .btn-solid.amber { background: var(--amber); color: #1c1917; }
+    .btn-solid.red { background: var(--red); color: #fff; }
+    .btn-solid.ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+
+    /* Live Feed & Inventory */
+    .section-sub {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .log-list, .stock-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-item {
+      background: rgba(30, 41, 59, 0.55);
+      border-right: 3px solid var(--cyan);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+
+    .log-item.type-ok { border-right-color: var(--green); }
+    .log-item.type-warn { border-right-color: var(--amber); }
+    .log-item.type-err { border-right-color: var(--red); }
+
+    .log-time {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-left: 6px;
+    }
+
+    .stock-card {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    .stock-card.low {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .stock-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stock-qty {
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #6ee7b7;
+    }
+
+    .stock-card.low .stock-qty { color: #fca5a5; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 23, 0.76);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82vh;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h2 {
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+
+    .close-x {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .approval-item {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .approval-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      width: fit-content;
+    }
+
+    .approval-title {
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .approval-details {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .approval-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .approval-actions button {
+      flex: 1;
+    }
+
+    /* Toggle Switch */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .toggle-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .toggle-btn.active {
+      background: var(--green);
+      color: #052e16;
+      border-color: var(--green);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--cyan);
+      color: var(--text-main);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .json-preview {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 10.5px;
+      color: #7dd3fc;
+      direction: ltr;
+      text-align: left;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (min-width: 768px) {
+      .bottom-sheet {
+        max-width: 560px;
+        right: 16px;
+        left: auto;
+        border-radius: 20px 20px 0 0;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      .quick-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+  <div id="labels-layer"></div>
+  <div id="toast"></div>
+
+  <!-- Top HUD -->
+  <header class="top-hud">
+    <div class="hud-card">
+      <div class="brand-title">
+        <h1>
+          <span>مكتب تركيبة 3D</span>
+          <span id="mode-badge" class="mode-pill live">ربط n8n حي</span>
+        </h1>
+        <div class="brand-sub">Tarkiba_AI_Office • عزل تام • العبور</div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-approvals" class="icon-btn" type="button" title="طابور الموافقات">
+        <span>الموافقات</span>
+        <span id="approval-count" class="badge-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Camera Presets & Legend -->
+  <div class="cam-strip">
+    <div class="cam-pills">
+      <button class="cam-btn active" data-cam="overview" type="button">نظرة شاملة</button>
+      <button class="cam-btn" data-cam="orders" type="button">صف الطلبات</button>
+      <button class="cam-btn" data-cam="market" type="button">صف السوق</button>
+      <button class="cam-btn" data-cam="top" type="button">من الأعلى</button>
+    </div>
+    <div class="legend-pill">
+      <span class="leg-item"><span class="leg-dot" style="background:#10b981"></span><span id="stat-working">0</span></span>
+      <span class="leg-item"><span class="leg-dot" style="background:#f59e0b"></span><span id="stat-waiting">0</span></span>
+      <span class="leg-item"><span class="leg-dot" style="background:#64748b"></span><span id="stat-idle">8</span></span>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet -->
+  <section id="bottom-sheet" class="bottom-sheet">
+    <div id="sheet-handle" class="sheet-handle-bar">
+      <div class="handle-pill"></div>
+      <div class="sheet-header-row">
+        <span>لوحة التحكم وتوزيع المهام</span>
+        <span id="sheet-toggle-label" class="sheet-toggle-hint">طي اللوحة ▾</span>
+      </div>
+    </div>
+
+    <div class="sheet-tabs">
+      <button class="tab-btn active" data-tab="dispatch" type="button">توزيع المهام</button>
+      <button class="tab-btn" data-tab="state" type="button">السجل والمخزن</button>
+      <button class="tab-btn" data-tab="sync" type="button">ربط n8n</button>
+    </div>
+
+    <div class="sheet-body">
+      <!-- Tab 1: Dispatch -->
+      <div id="pane-dispatch" class="tab-pane active">
+        <div class="quick-grid">
+          <button id="btn-sim-order" class="flow-btn primary" type="button">
+            <span class="flow-btn-title">طلب واتساب (سعر رسمي)</span>
+            <span class="flow-btn-desc">السكرتير ← التشغيل ← المحاسب ← الذاكرة</span>
+          </button>
+          <button id="btn-sim-discount" class="flow-btn warn" type="button">
+            <span class="flow-btn-title">طلب بخصم خاص (بوابة موافقة)</span>
+            <span class="flow-btn-desc">يتوقف عند التشغيل بانتظار «موافق»</span>
+          </button>
+          <button id="btn-sim-campaign" class="flow-btn accent" type="button">
+            <span class="flow-btn-title">مسار عرض سوق جديد</span>
+            <span class="flow-btn-desc">الباحث ← التسويق ← المصمم ← المدير الفني</span>
+          </button>
+          <button id="btn-sim-hr" class="flow-btn info" type="button">
+            <span class="flow-btn-title">فحص الـ HR وتعيين وكيل</span>
+            <span class="flow-btn-desc">يقترح وكيل مناديب العبور في الموافقات</span>
+          </button>
+        </div>
+
+        <div class="form-box">
+          <div class="form-title">توجيه مهمة مخصصة لأي موظف</div>
+          <div class="form-row">
+            <select id="custom-agent-select" class="select-ctrl" style="max-width: 44%;"></select>
+            <input id="custom-task-input" class="input-ctrl" type="text" placeholder="اكتب المهمة (مثلاً: جهّز عرض صابون سايل)" />
+          </div>
+          <button id="btn-send-custom" class="btn-solid" type="button">إرسال المهمة للمكتب</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Live Log & State -->
+      <div id="pane-state" class="tab-pane">
+        <div>
+          <div class="section-sub">مخزون المكتب المستقل (catalog_snapshot)</div>
+          <div id="stock-list" class="stock-list"></div>
+        </div>
+
+        <div>
+          <div class="section-sub">سجل الحركات والوصلات اللحظية</div>
+          <div id="log-list" class="log-list"></div>
+        </div>
+
+        <div class="form-row">
+          <button id="btn-view-json" class="btn-solid ghost" style="flex:1" type="button">عرض OFFICE_STATE.json</button>
+          <button id="btn-reset-demo" class="btn-solid ghost" style="flex:1" type="button">إعادة ضبط المحاكاة</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: n8n & Cloud Sync -->
+      <div id="pane-sync" class="tab-pane">
+        <div class="form-box">
+          <div class="switch-row">
+            <div>
+              <div class="form-title">وضع التشغيل الحالي</div>
+              <div class="flow-btn-desc">بدّل بين المحاكاة الفورية والربط الحي مع n8n</div>
+            </div>
+            <button id="btn-toggle-mode" class="toggle-btn active" type="button">Live n8n Mode</button>
+          </div>
+        </div>
+
+        <div class="form-box">
+          <div class="form-title">إعدادات الربط السحابي (HTTPS فقط)</div>
+          <input id="webhook-url-input" class="input-ctrl" type="url" dir="ltr" placeholder="ORDERS_WEBHOOK_URL (الطلبات والخصومات والموافقات)" />
+          <input id="campaign-url-input" class="input-ctrl" type="url" dir="ltr" placeholder="CAMPAIGN_WEBHOOK_URL (مسار عرض السوق)" />
+          <input id="state-url-input" class="input-ctrl" type="url" dir="ltr" placeholder="https://your-endpoint/OFFICE_STATE.json (اختياري)" />
+          <div class="form-row">
+            <button id="btn-save-sync" class="btn-solid green" style="flex:1" type="button">حفظ الإعدادات</button>
+            <button id="btn-pull-state" class="btn-solid ghost" style="flex:1" type="button">تحديث الحالة الآن</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Approval Gate Modal -->
+  <div id="modal-approvals" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>بوابة الموافقات (Hard Approval Gate)</h2>
+        <button class="close-x" data-close="modal-approvals" type="button">×</button>
+      </div>
+      <div id="approvals-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Agent Inspector Modal -->
+  <div id="modal-agent" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="agent-modal-title">تفاصيل الموظف</h2>
+        <button class="close-x" data-close="modal-agent" type="button">×</button>
+      </div>
+      <div id="agent-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- JSON State Modal -->
+  <div id="modal-json" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>الذاكرة المشتركة — OFFICE_STATE.json</h2>
+        <button class="close-x" data-close="modal-json" type="button">×</button>
+      </div>
+      <div class="modal-body">
+        <pre id="json-preview-box" class="json-preview"></pre>
+        <div class="form-row">
+          <button id="btn-copy-json" class="btn-solid" style="flex:1" type="button">نسخ JSON</button>
+          <button id="btn-download-json" class="btn-solid green" style="flex:1" type="button">تحميل الملف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. STRICT ZERO-TOUCH ISOLATED STATE (OFFICE_STATE.json)
+      // =========================================================
+      const STORAGE_KEY = 'tarkiba_ai_office_isolated_v1';
+      const CONFIG_KEY = 'tarkiba_ai_office_sync_cfg_v2';
+      // Live n8n defaults (Stage 3 wiring)
+      const ORDERS_WEBHOOK_URL = 'https://tarkiba.app.n8n.cloud/webhook/tarkiba-office-orders';
+      const CAMPAIGN_WEBHOOK_URL = 'https://tarkiba.app.n8n.cloud/webhook/tarkiba-office-campaign';
+      const CAMPAIGN_EVENTS = ['market_offer_flow'];
+
+      function createDefaultState() {
+        return {
+          office_meta: {
+            project_name: 'Tarkiba_AI_Office',
+            isolation_mode: 'STRICT_ZERO_TOUCH',
+            store_location: 'El Obour City, Egypt',
+            currency: 'EGP',
+            owner_whatsapp: 'OWNER_PHONE_NUMBER'
+          },
+          brand_rules: {
+            categories: ['منظفات سايب وتعبئة', 'منتجات تجميل', 'إكسسوارات'],
+            min_profit_margin_percent: 20,
+            tone_of_voice: 'مصري ودود، أمين، واضح، وسريع',
+            visual_identity: {
+              detergents_palette: ['#0EA5E9', '#10B981', '#FFFFFF'],
+              cosmetics_accessories_palette: ['#D946EF', '#F59E0B', '#1E1B4B']
+            }
+          },
+          agents_registry: {
+            secretary_openclaw: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            ops_n8n: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            accountant_files: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            researcher_reach: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            marketing_skills: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            designer_uiux: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            art_director_impeccable: { status: 'IDLE', current_task: null, last_handoff_to: null },
+            hr_agency: { status: 'IDLE', current_task: null, last_handoff_to: null }
+          },
+          catalog_snapshot: [
+            { sku: 'DET-001', name: 'صابون سائل تركيبة سوبر (كيلو)', category: 'منظفات', cost: 11, price: 18, stock_qty: 150, min_alert: 30 },
+            { sku: 'COS-001', name: 'شاور جل معطر عبوة 500 مل', category: 'تجميل', cost: 35, price: 55, stock_qty: 40, min_alert: 10 },
+            { sku: 'ACC-001', name: 'طقم إكسسوار ستانلس مطلي', category: 'إكسسوارات', cost: 65, price: 110, stock_qty: 25, min_alert: 5 }
+          ],
+          approval_queue: [],
+          customer_memory: {}
+        };
+      }
+
+      const AGENT_META = {
+        secretary_openclaw: {
+          name: 'السكرتير',
+          eng: 'OpenClaw / WhatsApp',
+          row: 'orders',
+          pos: [-4.5, 0, 2.2],
+          accent: 0x0ea5e9,
+          role: 'استقبال رسائل واتساب 24 ساعة، استخراج الأصناف والحي بالعبور، وحفظ تفضيلات العملاء.',
+          limits: 'ممنوع تأليف أسعار خارج catalog_snapshot أو منح خصومات بدون موافقة.'
+        },
+        ops_n8n: {
+          name: 'التشغيل',
+          eng: 'n8n + MCP',
+          row: 'orders',
+          pos: [-1.5, 0, 2.2],
+          accent: 0x10b981,
+          role: 'فحص الرصيد، خصم المخزن في الشيت المستقل، وتنبيه النواقص تحت min_alert.',
+          limits: 'إيقاف أي طلب به خصم خاص عند بوابة الموافقة.'
+        },
+        accountant_files: {
+          name: 'المحاسب',
+          eng: 'Anthropic File Skills',
+          row: 'orders',
+          pos: [1.5, 0, 2.2],
+          accent: 0x38bdf8,
+          role: 'إصدار فواتير HTML/PDF وحساب صافي الربح والهالك وتوصيل العبور.',
+          limits: 'تسجيل القيود فقط داخل شيت Tarkiba_Master_Isolated.'
+        },
+        hr_agency: {
+          name: 'الـ HR',
+          eng: 'agency-agents',
+          row: 'orders',
+          pos: [4.5, 0, 2.2],
+          accent: 0xa855f7,
+          role: 'مراقبة ضغط المهام واقتراح بطاقة وظيفية لوكيل جديد عند الحاجة.',
+          limits: 'لا يضيف أي وكيل جديد إلا بعد اعتماد المالك في approval_queue.'
+        },
+        researcher_reach: {
+          name: 'الباحث',
+          eng: 'Agent-Reach',
+          row: 'market',
+          pos: [-4.5, 0, -2.4],
+          accent: 0x22d3ee,
+          role: 'تحليل جروبات العبور والمنافسين وإخراج ورقة سوق من 3 نقاط مركزة.',
+          limits: 'يعتمد على شكاوى وطلبات حقيقية بدون كلام محفوظ.'
+        },
+        marketing_skills: {
+          name: 'التسويق',
+          eng: 'marketingskills (53)',
+          row: 'market',
+          pos: [-1.5, 0, -2.4],
+          accent: 0xf59e0b,
+          role: 'بناء عروض Bundles ترفع السلة وكتابة الإعلان بهامش ربح لا يقل عن 20%.',
+          limits: 'ممنوع النشر أو تعديل سعر قبل المرور على بوابة الموافقة.'
+        },
+        designer_uiux: {
+          name: 'المصمم',
+          eng: 'ui-ux-pro-max',
+          row: 'market',
+          pos: [1.5, 0, -2.4],
+          accent: 0xd946ef,
+          role: 'تصميم إعلانات وواجهات تفصل هوية المنظفات عن أناقة التجميل والإكسسوارات.',
+          limits: 'الالتزام بألوان الهوية في brand_rules والابتعاد عن قوالب AI العشوائية.'
+        },
+        art_director_impeccable: {
+          name: 'المدير الفني',
+          eng: 'impeccable (63)',
+          row: 'market',
+          pos: [4.5, 0, -2.4],
+          accent: 0xf43f5e,
+          role: 'فحص وضوح الخط العربي RTL والتباين وإبراز السعر ومنع الزحام البصري.',
+          limits: 'يملك صلاحية REJECT_TO_DESIGNER أو PASS_TO_OWNER_GATE فقط.'
+        }
+      };
+
+      let officeState = loadState();
+      let syncConfig = loadConfig();
+      let activityLogs = [];
+      let activeTimers = [];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.agents_registry && parsed.catalog_snapshot) {
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(officeState));
+        } catch (e) {}
+      }
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(CONFIG_KEY);
+          if (raw) {
+            const c = JSON.parse(raw) || {};
+            return {
+              mode: c.mode || 'live',
+              webhookUrl: c.webhookUrl || ORDERS_WEBHOOK_URL,
+              campaignWebhookUrl: c.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL,
+              stateUrl: c.stateUrl || ''
+            };
+          }
+        } catch (e) {}
+        return { mode: 'live', webhookUrl: ORDERS_WEBHOOK_URL, campaignWebhookUrl: CAMPAIGN_WEBHOOK_URL, stateUrl: '' };
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(CONFIG_KEY, JSON.stringify(syncConfig));
+        } catch (e) {}
+      }
+
+      // =========================================================
+      // 2. THREE.JS 3D VIRTUAL OFFICE SCENE
+      // =========================================================
+      const container = document.getElementById('scene-container');
+      const labelsLayer = document.getElementById('labels-layer');
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+      scene.fog = new THREE.FogExp2(0x090d16, 0.032);
+
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(8, 14, 10);
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x0ea5e9, 0.9, 24);
+      rimLight.position.set(-7, 5, -5);
+      scene.add(rimLight);
+
+      const warmLight = new THREE.PointLight(0xd946ef, 0.6, 22);
+      warmLight.position.set(7, 5, -5);
+      scene.add(warmLight);
+
+      // Floor & Tech Grid
+      const floorGeo = new THREE.PlaneGeometry(26, 18);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0d1424,
+        roughness: 0.85,
+        metalness: 0.2
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(24, 24, 0x1e3a5f, 0x162238);
+      grid.position.y = 0.01;
+      scene.add(grid);
+
+      // Central CEO Approval Hub Pedestal
+      const hubGroup = new THREE.Group();
+      const hubBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.05, 1.2, 0.16, 32),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 })
+      );
+      hubBase.position.y = 0.08;
+      hubGroup.add(hubBase);
+
+      const hubRingMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, side: THREE.DoubleSide });
+      const hubRing = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.32, 36), hubRingMat);
+      hubRing.rotation.x = -Math.PI / 2;
+      hubRing.position.y = 0.02;
+      hubGroup.add(hubRing);
+
+      const hubCoreMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.5,
+        roughness: 0.2
+      });
+      const hubCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), hubCoreMat);
+      hubCore.position.y = 0.72;
+      hubGroup.add(hubCore);
+      scene.add(hubGroup);
+
+      // Build 8 Agent Workstations
+      const deskMeshes = {};
+      const clickableObjects = [];
+      const labelElements = {};
+
+      const STATUS_COLORS = {
+        IDLE: 0x64748b,
+        WORKING: 0x10b981,
+        WAITING_APPROVAL: 0xf59e0b
+      };
+
+      const STATUS_AR = {
+        IDLE: 'فاضي',
+        WORKING: 'شغال الآن',
+        WAITING_APPROVAL: 'مستني موافقتك'
+      };
+
+      Object.keys(AGENT_META).forEach((agentId) => {
+        const meta = AGENT_META[agentId];
+        const group = new THREE.Group();
+        group.position.set(meta.pos[0], meta.pos[1], meta.pos[2]);
+
+        // Status Floor Ring
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: STATUS_COLORS.IDLE,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.02, 32), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.02;
+        group.add(ring);
+
+        // Pad
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.84, 0.9, 0.08, 28),
+          new THREE.MeshStandardMaterial({ color: 0x141d31, roughness: 0.6, metalness: 0.3 })
+        );
+        pad.position.y = 0.04;
+        pad.userData.agentId = agentId;
+        group.add(pad);
+        clickableObjects.push(pad);
+
+        // Desk
+        const deskTop = new THREE.Mesh(
+          new THREE.BoxGeometry(1.18, 0.08, 0.56),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 })
+        );
+        deskTop.position.set(0, 0.56, 0.14);
+        deskTop.userData.agentId = agentId;
+        group.add(deskTop);
+        clickableObjects.push(deskTop);
+
+        // Desk Legs
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5 });
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.44), legMat);
+        legL.position.set(-0.52, 0.28, 0.14);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.44), legMat);
+        legR.position.set(0.52, 0.28, 0.14);
+        group.add(legL, legR);
+
+        // Laptop / Monitor
+        const screenMat = new THREE.MeshStandardMaterial({
+          color: meta.accent,
+          emissive: meta.accent,
+          emissiveIntensity: 0.35,
+          roughness: 0.2
+        });
+        const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.04), screenMat);
+        monitor.position.set(0, 0.76, 0.2);
+        monitor.userData.agentId = agentId;
+        group.add(monitor);
+        clickableObjects.push(monitor);
+
+        // Stylized Robot Agent Avatar
+        const robot = new THREE.Group();
+        robot.position.set(0, 0.08, -0.26);
+
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.28, 0.52, 20),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 })
+        );
+        body.position.y = 0.36;
+        body.userData.agentId = agentId;
+        robot.add(body);
+        clickableObjects.push(body);
+
+        const head = new THREE.Mesh(
+          new THREE.BoxGeometry(0.44, 0.34, 0.34),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.2, roughness: 0.3 })
+        );
+        head.position.y = 0.84;
+        head.userData.agentId = agentId;
+        robot.add(head);
+        clickableObjects.push(head);
+
+        const visor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.18, 0.05),
+          new THREE.MeshBasicMaterial({ color: 0x090d16 })
+        );
+        visor.position.set(0, 0.84, 0.16);
+        robot.add(visor);
+
+        const eyeMat = new THREE.MeshBasicMaterial({ color: STATUS_COLORS.IDLE });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), eyeMat);
+        eyeL.position.set(-0.08, 0.85, 0.18);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), eyeMat);
+        eyeR.position.set(0.08, 0.85, 0.18);
+        robot.add(eyeL, eyeR);
+
+        // Beacon antenna
+        const beaconMat = new THREE.MeshStandardMaterial({
+          color: STATUS_COLORS.IDLE,
+          emissive: STATUS_COLORS.IDLE,
+          emissiveIntensity: 0.7
+        });
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), beaconMat);
+        beacon.position.y = 1.12;
+        robot.add(beacon);
+
+        group.add(robot);
+        scene.add(group);
+
+        deskMeshes[agentId] = { group, ring, ringMat, eyeMat, beacon, beaconMat, screenMat, robot };
+
+        // Create crisp projected HTML label
+        const lbl = document.createElement('div');
+        lbl.className = 'agent-label status-IDLE';
+        lbl.innerHTML = '<span class="status-dot"></span><div><div class="agent-label-name">' + meta.name + '</div><div class="agent-label-state">فاضي</div></div>';
+        lbl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openAgentModal(agentId);
+        });
+        labelsLayer.appendChild(lbl);
+        labelElements[agentId] = lbl;
+      });
+
+      // =========================================================
+      // 3. ANIMATED HANDOFF LINES (3D BEZIER + TRAVELING PULSES)
+      // =========================================================
+      const activeHandoffs = [];
+
+      function spawnHandoffLine(fromId, toId, colorHex, durationMs) {
+        const fromPos = fromId === 'hub'
+          ? new THREE.Vector3(0, 0.75, 0)
+          : new THREE.Vector3(AGENT_META[fromId].pos[0], 0.95, AGENT_META[fromId].pos[2]);
+        const toPos = toId === 'hub'
+          ? new THREE.Vector3(0, 0.75, 0)
+          : new THREE.Vector3(AGENT_META[toId].pos[0], 0.95, AGENT_META[toId].pos[2]);
+
+        const mid = fromPos.clone().add(toPos).multiplyScalar(0.5);
+        mid.y += 1.65;
+
+        const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
+        const points = curve.getPoints(32);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: colorHex || 0x10b981,
+          transparent: true,
+          opacity: 0.9
+        });
+        const line = new THREE.Line(lineGeo, lineMat);
+        scene.add(line);
+
+        const pulse = new THREE.Mesh(
+          new THREE.SphereGeometry(0.13, 14, 14),
+          new THREE.MeshBasicMaterial({ color: colorHex || 0x10b981 })
+        );
+        scene.add(pulse);
+
+        activeHandoffs.push({
+          curve,
+          line,
+          lineGeo,
+          lineMat,
+          pulse,
+          startTime: performance.now(),
+          duration: durationMs || 2400
+        });
+      }
+
+      // =========================================================
+      // 4. SMOOTH MOBILE TOUCH ORBIT CAMERA
+      // =========================================================
+      const camTarget = new THREE.Vector3(0, 0.4, 0.3);
+      const camDesiredTarget = new THREE.Vector3(0, 0.4, 0.3);
+      let spherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
+      let desiredSpherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
+
+      function applyCameraPreset(preset) {
+        if (preset === 'overview') {
+          desiredSpherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
+          camDesiredTarget.set(0, 0.4, 0.3);
+        } else if (preset === 'orders') {
+          desiredSpherical = { radius: 9.2, theta: 0.08, phi: 1.05 };
+          camDesiredTarget.set(0, 0.5, 2.2);
+        } else if (preset === 'market') {
+          desiredSpherical = { radius: 9.2, theta: -0.08, phi: 1.05 };
+          camDesiredTarget.set(0, 0.5, -2.2);
+        } else if (preset === 'top') {
+          desiredSpherical = { radius: 14.5, theta: 0.0, phi: 0.25 };
+          camDesiredTarget.set(0, 0, 0);
+        }
+      }
+
+      let isDragging = false;
+      let dragMoved = false;
+      let prevX = 0, prevY = 0;
+      let pinchStartDist = 0;
+      let pinchStartRadius = 13.5;
+
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMoved = false;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+
+      domEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+        desiredSpherical.theta -= dx * 0.007;
+        desiredSpherical.phi = Math.max(0.22, Math.min(1.38, desiredSpherical.phi - dy * 0.006));
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+
+      domEl.addEventListener('pointerup', (e) => {
+        if (!dragMoved) {
+          handleCanvasTap(e.clientX, e.clientY);
+        }
+        isDragging = false;
+      });
+
+      domEl.addEventListener('wheel', (e) => {
+        desiredSpherical.radius = Math.max(6.5, Math.min(20, desiredSpherical.radius + e.deltaY * 0.008));
+      }, { passive: true });
+
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartRadius = desiredSpherical.radius;
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const scale = pinchStartDist / Math.max(dist, 1);
+          desiredSpherical.radius = Math.max(6.5, Math.min(20, pinchStartRadius * scale));
+        }
+      }, { passive: true });
+
+      // Raycasting on Tap
+      const raycaster = new THREE.Raycaster();
+      const pointerVec = new THREE.Vector2();
+
+      function handleCanvasTap(clientX, clientY) {
+        pointerVec.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerVec.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerVec, camera);
+        const hits = raycaster.intersectObjects(clickableObjects, false);
+        if (hits.length > 0 && hits[0].object.userData.agentId) {
+          openAgentModal(hits[0].object.userData.agentId);
+        }
+      }
+
+      // =========================================================
+      // 5. UI RENDERING & STATE SYNCHRONIZATION
+      // =========================================================
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function addLog(text, type) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        activityLogs.unshift({ text, type: type || 'info', timeStr });
+        if (activityLogs.length > 25) activityLogs.pop();
+        renderLogs();
+      }
+
+      function setAgentStatus(agentId, status, task, handoffTo) {
+        if (!officeState.agents_registry[agentId]) return;
+        officeState.agents_registry[agentId].status = status;
+        officeState.agents_registry[agentId].current_task = task || null;
+        if (handoffTo !== undefined) {
+          officeState.agents_registry[agentId].last_handoff_to = handoffTo;
+        }
+        saveState();
+        syncVisuals();
+      }
+
+      function syncVisuals() {
+        let cWork = 0, cWait = 0, cIdle = 0;
+
+        Object.keys(AGENT_META).forEach((id) => {
+          const st = (officeState.agents_registry[id] && officeState.agents_registry[id].status) || 'IDLE';
+          if (st === 'WORKING') cWork++;
+          else if (st === 'WAITING_APPROVAL') cWait++;
+          else cIdle++;
+
+          const color = STATUS_COLORS[st] || STATUS_COLORS.IDLE;
+          const mesh = deskMeshes[id];
+          mesh.ringMat.color.setHex(color);
+          mesh.eyeMat.color.setHex(color);
+          mesh.beaconMat.color.setHex(color);
+          mesh.beaconMat.emissive.setHex(color);
+
+          const lbl = labelElements[id];
+          lbl.className = 'agent-label status-' + st;
+          const stateNode = lbl.querySelector('.agent-label-state');
+          if (stateNode) stateNode.textContent = STATUS_AR[st] || st;
+        });
+
+        document.getElementById('stat-working').textContent = String(cWork);
+        document.getElementById('stat-waiting').textContent = String(cWait);
+        document.getElementById('stat-idle').textContent = String(cIdle);
+
+        const pendingApprovals = officeState.approval_queue.filter((a) => a.status === 'PENDING');
+        document.getElementById('approval-count').textContent = String(pendingApprovals.length);
+        const btnApp = document.getElementById('btn-approvals');
+        if (pendingApprovals.length > 0) {
+          btnApp.classList.add('has-alerts');
+          hubRingMat.color.setHex(0xf59e0b);
+          hubCoreMat.color.setHex(0xf59e0b);
+          hubCoreMat.emissive.setHex(0xf59e0b);
+        } else {
+          btnApp.classList.remove('has-alerts');
+          hubRingMat.color.setHex(0x0ea5e9);
+          hubCoreMat.color.setHex(0x0ea5e9);
+          hubCoreMat.emissive.setHex(0x0ea5e9);
+        }
+
+        renderStock();
+        renderApprovalsModal();
+      }
+
+      function renderStock() {
+        const box = document.getElementById('stock-list');
+        box.innerHTML = officeState.catalog_snapshot.map((item) => {
+          const isLow = item.stock_qty <= item.min_alert;
+          return '<div class="stock-card ' + (isLow ? 'low' : '') + '">' +
+            '<div><div><strong>' + item.name + '</strong></div>' +
+            '<div class="stock-meta">' + item.sku + ' • سعر: ' + item.price + ' ج • تكلفة: ' + item.cost + ' ج</div></div>' +
+            '<div class="stock-qty">' + item.stock_qty + (isLow ? ' ⚠ نواقص' : ' متاح') + '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      function renderLogs() {
+        const box = document.getElementById('log-list');
+        if (activityLogs.length === 0) {
+          box.innerHTML = '<div class="log-item">المكتب جاهز ومعزول تماماً. اختر أي مسار للتشغيل أو التجربة.</div>';
+          return;
+        }
+        box.innerHTML = activityLogs.map((l) =>
+          '<div class="log-item type-' + l.type + '"><span class="log-time">' + l.timeStr + '</span>' + l.text + '</div>'
+        ).join('');
+      }
+
+      // =========================================================
+      // 6. CORE WORKFLOWS (DEMO SIMULATION + LIVE n8n WEBHOOK)
+      // =========================================================
+      function scheduleStep(fn, delayMs) {
+        const id = setTimeout(fn, delayMs);
+        activeTimers.push(id);
+        return id;
+      }
+
+      async function sendToWebhookIfLive(eventType, payload) {
+        if (syncConfig.mode !== 'live') return false;
+        const isCampaign = CAMPAIGN_EVENTS.indexOf(eventType) !== -1;
+        const url = (isCampaign
+          ? (syncConfig.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL)
+          : (syncConfig.webhookUrl || ORDERS_WEBHOOK_URL)).trim();
+        if (!url.startsWith('https://')) {
+          showToast('تأكد من إدخال رابط n8n يبدأ بـ https:// في تبويب الربط');
+          return false;
+        }
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              project: 'Tarkiba_AI_Office',
+              event: eventType,
+              timestamp: new Date().toISOString(),
+              payload: payload,
+              office_state: officeState
+            })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          addLog('تم إرسال الحدث (' + eventType + ') بنجاح إلى n8n Webhook.', 'ok');
+          return true;
+        } catch (err) {
+          addLog('تعذر الوصول لـ n8n الآن — تم تشغيل المحاكاة المحلية تلقائياً.', 'warn');
+          showToast('تعذر الاتصال بـ n8n، تم التشغيل في وضع المحاكاة');
+          return false;
+        }
+      }
+
+      // Workflow 1A: Standard WhatsApp Order (24/7 Auto)
+      function runStandardOrderFlow() {
+        addLog('واتساب (3:00 ص): عميل من الحي الرابع بالعبور طلب 3 كيلو صابون سائل DET-001.', 'info');
+        showToast('بدأ مسار طلب واتساب (سعر رسمي)');
+        sendToWebhookIfLive('whatsapp_order_standard', { sku: 'DET-001', qty: 3, district: 'الحي الرابع - العبور' });
+
+        setAgentStatus('secretary_openclaw', 'WORKING', 'استخراج طلب 3 كيلو DET-001 + الحي الرابع', 'ops_n8n');
+
+        scheduleStep(() => {
+          spawnHandoffLine('secretary_openclaw', 'ops_n8n', 0x10b981, 2200);
+          setAgentStatus('secretary_openclaw', 'IDLE', null, 'ops_n8n');
+          setAgentStatus('ops_n8n', 'WORKING', 'فحص المخزن وخصم 3 كيلو DET-001', 'accountant_files');
+          addLog('التشغيل: السعر رسمي (18 ج/كيلو) — تم خصم 3 كيلو من المخزن المستقل.', 'ok');
+
+          const prod = officeState.catalog_snapshot.find((p) => p.sku === 'DET-001');
+          if (prod) prod.stock_qty = Math.max(0, prod.stock_qty - 3);
+          officeState.customer_memory['010xxxx_obour_4'] = {
+            district: 'الحي الرابع - العبور',
+            favorite_sku: 'DET-001',
+            last_order_egp: 54
+          };
+          saveState();
+          syncVisuals();
+        }, 1600);
+
+        scheduleStep(() => {
+          spawnHandoffLine('ops_n8n', 'accountant_files', 0x38bdf8, 2200);
+          setAgentStatus('ops_n8n', 'IDLE', null, 'accountant_files');
+          setAgentStatus('accountant_files', 'WORKING', 'إصدار فاتورة 54 ج + 15 ج توصيل = 69 ج', 'secretary_openclaw');
+          addLog('المحاسب: صدرت الفاتورة (69 ج) وتسجلت في Accounting_Ledger.', 'ok');
+        }, 3500);
+
+        scheduleStep(() => {
+          spawnHandoffLine('accountant_files', 'secretary_openclaw', 0x0ea5e9, 2000);
+          setAgentStatus('accountant_files', 'IDLE', null, 'secretary_openclaw');
+          addLog('السكرتير: تم إرسال تأكيد الطلب والفاتورة للعميل على واتساب تلقائياً.', 'ok');
+          showToast('تم تنفيذ الطلب وإصدار الفاتورة بنجاح');
+        }, 5400);
+      }
+
+      // Workflow 1B: Special Discount Order (Hard Approval Gate)
+      function runDiscountOrderFlow() {
+        addLog('واتساب: عميل طلب 5 عبوات شاور جل COS-001 بخصم خاص 25%.', 'warn');
+        showToast('بدأ طلب بخصم خاص — سيتوقف عند بوابة الموافقة');
+        sendToWebhookIfLive('whatsapp_order_discount', { sku: 'COS-001', qty: 5, requested_discount_percent: 25 });
+
+        setAgentStatus('secretary_openclaw', 'WORKING', 'استلام طلب خصم خاص 25% على COS-001', 'ops_n8n');
+
+        scheduleStep(() => {
+          spawnHandoffLine('secretary_openclaw', 'ops_n8n', 0xf59e0b, 2200);
+          setAgentStatus('secretary_openclaw', 'IDLE', null, 'ops_n8n');
+          setAgentStatus('ops_n8n', 'WAITING_APPROVAL', 'موقوف: خصم 25% يتطلب موافقة المالك', 'hub');
+          spawnHandoffLine('ops_n8n', 'hub', 0xf59e0b, 2600);
+
+          officeState.approval_queue.unshift({
+            id: 'APP-' + Date.now(),
+            type: 'خصم خاص خارج اللائحة',
+            agentId: 'ops_n8n',
+            title: 'طلب خصم 25% على 5 عبوات شاور جل COS-001',
+            details: 'السعر الرسمي 275 ج، بعد الخصم 206 ج (التكلفة 175 ج — هامش 15% أقل من الحد الأدنى 20%). هل توافق على الاستثناء؟',
+            status: 'PENDING',
+            onApproveAction: 'complete_discount_order'
+          });
+          saveState();
+          syncVisuals();
+          addLog('بوابة الموافقة: تم إيقاف المسار — بانتظار قرارك (موافق / رفض).', 'warn');
+          showToast('لديك طلب جديد في بوابة الموافقات!');
+        }, 1700);
+      }
+
+      // Workflow 2: Market Offer & Art Director Approval Flow
+      function runMarketCampaignFlow() {
+        addLog('بدأ مسار السوق والعروض: الباحث يجمع شكاوى وطلبات جروبات العبور.', 'info');
+        showToast('بدأ مسار عرض سوق جديد');
+        sendToWebhookIfLive('market_offer_flow', { trigger: 'manual_mobile_dispatch' });
+
+        setAgentStatus('researcher_reach', 'WORKING', 'إعداد ورقة سوق من 3 نقاط لجروبات العبور', 'marketing_skills');
+
+        scheduleStep(() => {
+          spawnHandoffLine('researcher_reach', 'marketing_skills', 0x22d3ee, 2000);
+          setAgentStatus('researcher_reach', 'IDLE', null, 'marketing_skills');
+          setAgentStatus('marketing_skills', 'WORKING', 'تصميم عرض باكدج (صابون + شاور جل) بهامش 31%', 'designer_uiux');
+          addLog('التسويق: جهّز باكدج توفير (2 كيلو صابون + شاور جل = 85 ج، هامش ربح 31%).', 'ok');
+        }, 1600);
+
+        scheduleStep(() => {
+          spawnHandoffLine('marketing_skills', 'designer_uiux', 0xf59e0b, 2000);
+          setAgentStatus('marketing_skills', 'IDLE', null, 'designer_uiux');
+          setAgentStatus('designer_uiux', 'WORKING', 'تجهيز بوستر بهوية المنظفات + التجميل', 'art_director_impeccable');
+          addLog('المصمم: تم تسليم البوستر للمدير الفني لمراجعة الـ 63 قاعدة.', 'info');
+        }, 3300);
+
+        scheduleStep(() => {
+          spawnHandoffLine('designer_uiux', 'art_director_impeccable', 0xd946ef, 2000);
+          setAgentStatus('designer_uiux', 'IDLE', null, 'art_director_impeccable');
+          setAgentStatus('art_director_impeccable', 'WAITING_APPROVAL', 'PASS_TO_OWNER_GATE — بانتظار اعتمادك للنشر', 'hub');
+          spawnHandoffLine('art_director_impeccable', 'hub', 0xf59e0b, 2600);
+
+          officeState.approval_queue.unshift({
+            id: 'APP-' + Date.now(),
+            type: 'اعتماد عرض وتصميم قبل النشر',
+            agentId: 'art_director_impeccable',
+            title: 'باكدج التوفير (2 كيلو DET-001 + شاور جل COS-001 بـ 85 ج)',
+            details: 'اجتاز فحص المدير الفني (وضوح RTL + التباين + إبراز السعر). هامش الربح الصافي 31% (أعلى من 20%). جاهز لتحديث الشيت والنشر بمجرد موافقتك.',
+            status: 'PENDING',
+            onApproveAction: 'publish_campaign'
+          });
+          saveState();
+          syncVisuals();
+          addLog('المدير الفني: PASS_TO_OWNER_GATE — العرض مستني كلمة «موافق» منك.', 'warn');
+          showToast('العرض والتصميم جاهزين في طابور الموافقات!');
+        }, 5000);
+      }
+
+      // Workflow 3: HR Agency Proposal
+      function runHRProposalFlow() {
+        addLog('الـ HR يراجع ضغط التوصيل في أحياء العبور...', 'info');
+        setAgentStatus('hr_agency', 'WORKING', 'تحليل ضغط الطلبات واقتراح بطاقة وظيفية', 'hub');
+        sendToWebhookIfLive('hr_audit', { scope: 'delivery_obour' });
+
+        scheduleStep(() => {
+          spawnHandoffLine('hr_agency', 'hub', 0xf59e0b, 2400);
+          setAgentStatus('hr_agency', 'WAITING_APPROVAL', 'اقتراح تعيين: وكيل مناديب العبور', 'hub');
+
+          officeState.approval_queue.unshift({
+            id: 'APP-' + Date.now(),
+            type: 'اقتراح تعيين وكيل جديد (HR)',
+            agentId: 'hr_agency',
+            title: 'إضافة وكيل «منسّق مناديب أحياء العبور»',
+            details: 'مهمته تجميع طلبات الحي الأول والرابع والتاسع في خط سير واحد لتقليل تكلفة التوصيل بنسبة 30%. لا يتم تفعيله إلا بعد موافقتك.',
+            status: 'PENDING',
+            onApproveAction: 'approve_hr_hire'
+          });
+          saveState();
+          syncVisuals();
+          addLog('الـ HR: تم رفع ورقة التعيين في طابور الموافقات.', 'warn');
+          showToast('ورقة تعيين جديدة من الـ HR بانتظار موافقتك');
+        }, 1400);
+      }
+
+      // =========================================================
+      // 7. APPROVAL GATE HANDLERS (APPROVE / REJECT WITH NOTE)
+      // =========================================================
+      function renderApprovalsModal() {
+        const body = document.getElementById('approvals-modal-body');
+        const pending = officeState.approval_queue.filter((a) => a.status === 'PENDING');
+
+        if (pending.length === 0) {
+          body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 8px;font-size:13px;">لا توجد مهام معلّقة حالياً. كل بوابات الموافقة نظيفة.</div>';
+          return;
+        }
+
+        body.innerHTML = pending.map((item) =>
+          '<div class="approval-item">' +
+            '<span class="approval-tag">' + item.type + '</span>' +
+            '<div class="approval-title">' + item.title + '</div>' +
+            '<div class="approval-details">' + item.details + '</div>' +
+            '<input class="input-ctrl reject-note-input" data-id="' + item.id + '" type="text" placeholder="ملاحظة تعديل (اختياري عند الرفض)" />' +
+            '<div class="approval-actions">' +
+              '<button class="btn-solid green btn-approve-item" data-id="' + item.id + '" type="button">موافق (تنفيذ)</button>' +
+              '<button class="btn-solid red btn-reject-item" data-id="' + item.id + '" type="button">رفض مع تعديل</button>' +
+            '</div>' +
+          '</div>'
+        ).join('');
+
+        body.querySelectorAll('.btn-approve-item').forEach((btn) => {
+          btn.addEventListener('click', () => handleApprovalDecision(btn.dataset.id, true));
+        });
+        body.querySelectorAll('.btn-reject-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const input = body.querySelector('.reject-note-input[data-id="' + btn.dataset.id + '"]');
+            handleApprovalDecision(btn.dataset.id, false, input ? input.value.trim() : '');
+          });
+        });
+      }
+
+      function handleApprovalDecision(itemId, approved, note) {
+        const item = officeState.approval_queue.find((a) => a.id === itemId);
+        if (!item) return;
+
+        item.status = approved ? 'APPROVED' : 'REJECTED';
+        item.decided_at = new Date().toISOString();
+        if (note) item.owner_note = note;
+
+        sendToWebhookIfLive('owner_approval_decision', { id: itemId, approved, note: note || '' });
+
+        if (approved) {
+          addLog('المالك (موافق): تم اعتماد «' + item.title + '».', 'ok');
+          showToast('تم الاعتماد بنجاح وجاري التنفيذ');
+
+          if (item.onApproveAction === 'complete_discount_order') {
+            setAgentStatus('ops_n8n', 'WORKING', 'خصم 5 عبوات COS-001 بعد موافقة المالك', 'accountant_files');
+            spawnHandoffLine('hub', 'ops_n8n', 0x10b981, 1800);
+            const p = officeState.catalog_snapshot.find((c) => c.sku === 'COS-001');
+            if (p) p.stock_qty = Math.max(0, p.stock_qty - 5);
+
+            scheduleStep(() => {
+              spawnHandoffLine('ops_n8n', 'accountant_files', 0x10b981, 2000);
+              setAgentStatus('ops_n8n', 'IDLE', null, 'accountant_files');
+              setAgentStatus('accountant_files', 'WORKING', 'إصدار فاتورة الخصم المعتمد (206 ج)', 'secretary_openclaw');
+            }, 1300);
+
+            scheduleStep(() => {
+              setAgentStatus('accountant_files', 'IDLE', null, 'secretary_openclaw');
+              addLog('المحاسب: تم إصدار الفاتورة المعتمدة وتسجيلها في الشيت المستقل.', 'ok');
+            }, 2900);
+          } else if (item.onApproveAction === 'publish_campaign') {
+            setAgentStatus('art_director_impeccable', 'IDLE', null, 'marketing_skills');
+            spawnHandoffLine('hub', 'marketing_skills', 0x10b981, 2200);
+            setAgentStatus('marketing_skills', 'WORKING', 'نشر العرض وتحديث الشيت المستقل', null);
+            scheduleStep(() => {
+              setAgentStatus('marketing_skills', 'IDLE', null, null);
+              addLog('التسويق: تم نشر العرض وتحديث الأسعار في Tarkiba_Master_Isolated.', 'ok');
+            }, 2200);
+          } else {
+            setAgentStatus(item.agentId, 'IDLE', null, null);
+            spawnHandoffLine('hub', item.agentId, 0x10b981, 2000);
+          }
+        } else {
+          const reason = note || 'مطلوب تعديل ومراجعة قبل إعادة الرفع';
+          addLog('المالك (رفض مع تعديل): ' + item.title + ' — السبب: ' + reason, 'err');
+          showToast('تم إرجاع المهمة للتعديل');
+
+          if (item.agentId === 'art_director_impeccable') {
+            setAgentStatus('art_director_impeccable', 'IDLE', null, 'designer_uiux');
+            spawnHandoffLine('art_director_impeccable', 'designer_uiux', 0xef4444, 2400);
+            setAgentStatus('designer_uiux', 'WORKING', 'تعديل التصميم: ' + reason, 'art_director_impeccable');
+            scheduleStep(() => {
+              setAgentStatus('designer_uiux', 'IDLE', null, 'art_director_impeccable');
+            }, 2800);
+          } else {
+            setAgentStatus(item.agentId, 'IDLE', null, null);
+            spawnHandoffLine('hub', item.agentId, 0xef4444, 2000);
+          }
+        }
+
+        saveState();
+        syncVisuals();
+      }
+
+      // =========================================================
+      // 8. AGENT INSPECTOR & MODALS
+      // =========================================================
+      function openAgentModal(agentId) {
+        const meta = AGENT_META[agentId];
+        const reg = officeState.agents_registry[agentId];
+        document.getElementById('agent-modal-title').textContent = meta.name + ' (' + meta.eng + ')';
+        const stText = STATUS_AR[reg.status] || reg.status;
+
+        document.getElementById('agent-modal-body').innerHTML =
+          '<div class="form-box">' +
+            '<div class="form-title">الحالة الحالية: ' + stText + '</div>' +
+            '<div class="approval-details"><strong>المهمة الحالية:</strong> ' + (reg.current_task || 'لا توجد مهمة نشطة حالياً') + '</div>' +
+            '<div class="approval-details"><strong>آخر تسليم إلى:</strong> ' + (reg.last_handoff_to ? (AGENT_META[reg.last_handoff_to] ? AGENT_META[reg.last_handoff_to].name : reg.last_handoff_to) : 'لا يوجد') + '</div>' +
+          '</div>' +
+          '<div class="form-box">' +
+            '<div class="form-title">البطاقة الوظيفية والحدود</div>' +
+            '<div class="approval-details"><strong>المهارة:</strong> ' + meta.role + '</div>' +
+            '<div class="approval-details"><strong>القيد الصارم:</strong> ' + meta.limits + '</div>' +
+          '</div>' +
+          '<div class="form-row">' +
+            '<input id="quick-agent-task" class="input-ctrl" type="text" placeholder="أعطِ هذا الموظف مهمة سريعة..." />' +
+            '<button id="btn-quick-assign" class="btn-solid" type="button">تشغيل</button>' +
+          '</div>';
+
+        document.getElementById('btn-quick-assign').addEventListener('click', () => {
+          const val = document.getElementById('quick-agent-task').value.trim();
+          if (!val) {
+            showToast('اكتب وصف المهمة أولاً');
+            return;
+          }
+          assignCustomTask(agentId, val);
+          closeModal('modal-agent');
+        });
+
+        openModal('modal-agent');
+      }
+
+      function assignCustomTask(agentId, taskText) {
+        setAgentStatus(agentId, 'WORKING', taskText, null);
+        spawnHandoffLine('hub', agentId, AGENT_META[agentId].accent, 2200);
+        addLog('تكليف مباشر لـ ' + AGENT_META[agentId].name + ': ' + taskText, 'info');
+        showToast('تم توجيه المهمة إلى ' + AGENT_META[agentId].name);
+        sendToWebhookIfLive('custom_agent_task', { agentId, task: taskText });
+
+        scheduleStep(() => {
+          if (officeState.agents_registry[agentId].status === 'WORKING') {
+            setAgentStatus(agentId, 'IDLE', null, null);
+            addLog(AGENT_META[agentId].name + ': أتمّ المهمة بنجاح وحدث الذاكرة المشتركة.', 'ok');
+          }
+        }, 3800);
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.add('open');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      // =========================================================
+      // 9. WIRE ALL CONTROLS & EVENTS
+      // =========================================================
+      // Populate custom agent select
+      const agentSelect = document.getElementById('custom-agent-select');
+      Object.keys(AGENT_META).forEach((id) => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = AGENT_META[id].name;
+        agentSelect.appendChild(opt);
+      });
+
+      // Bottom sheet collapse toggle
+      const bottomSheet = document.getElementById('bottom-sheet');
+      const toggleLabel = document.getElementById('sheet-toggle-label');
+      document.getElementById('sheet-handle').addEventListener('click', () => {
+        const isCollapsed = bottomSheet.classList.toggle('collapsed');
+        toggleLabel.textContent = isCollapsed ? 'فتح اللوحة ▴' : 'طي اللوحة ▾';
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // Camera Presets
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyCameraPreset(btn.dataset.cam);
+        });
+      });
+
+      // Workflow triggers
+      document.getElementById('btn-sim-order').addEventListener('click', runStandardOrderFlow);
+      document.getElementById('btn-sim-discount').addEventListener('click', runDiscountOrderFlow);
+      document.getElementById('btn-sim-campaign').addEventListener('click', runMarketCampaignFlow);
+      document.getElementById('btn-sim-hr').addEventListener('click', runHRProposalFlow);
+
+      document.getElementById('btn-send-custom').addEventListener('click', () => {
+        const agentId = agentSelect.value;
+        const txt = document.getElementById('custom-task-input').value.trim();
+        if (!txt) {
+          showToast('اكتب المهمة الأول');
+          return;
+        }
+        assignCustomTask(agentId, txt);
+        document.getElementById('custom-task-input').value = '';
+      });
+
+      // Approvals Modal
+      document.getElementById('btn-approvals').addEventListener('click', () => {
+        renderApprovalsModal();
+        openModal('modal-approvals');
+      });
+
+      // JSON State Modal
+      document.getElementById('btn-view-json').addEventListener('click', () => {
+        document.getElementById('json-preview-box').textContent = JSON.stringify(officeState, null, 2);
+        openModal('modal-json');
+      });
+
+      document.getElementById('btn-copy-json').addEventListener('click', () => {
+        const text = JSON.stringify(officeState, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('تم نسخ OFFICE_STATE.json'));
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('تم نسخ OFFICE_STATE.json');
+        }
+      });
+
+      document.getElementById('btn-download-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(officeState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'OFFICE_STATE.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('تم تحميل ملف OFFICE_STATE.json');
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        activeTimers.forEach((id) => clearTimeout(id));
+        activeTimers = [];
+        officeState = createDefaultState();
+        activityLogs = [];
+        saveState();
+        syncVisuals();
+        renderLogs();
+        showToast('تمت إعادة ضبط المكتب للحالة النظيفة');
+      });
+
+      // Sync Settings
+      const modeBadge = document.getElementById('mode-badge');
+      const btnToggleMode = document.getElementById('btn-toggle-mode');
+      const webhookInput = document.getElementById('webhook-url-input');
+      const stateUrlInput = document.getElementById('state-url-input');
+      const campaignInput = document.getElementById('campaign-url-input');
+
+      function syncConfigUI() {
+        webhookInput.value = syncConfig.webhookUrl || '';
+        campaignInput.value = syncConfig.campaignWebhookUrl || '';
+        stateUrlInput.value = syncConfig.stateUrl || '';
+        const isLive = syncConfig.mode === 'live';
+        btnToggleMode.textContent = isLive ? 'Live n8n Mode' : 'Demo Mode';
+        btnToggleMode.classList.toggle('active', isLive);
+        modeBadge.textContent = isLive ? 'ربط n8n حي' : 'محاكاة Demo';
+        modeBadge.classList.toggle('live', isLive);
+      }
+
+      btnToggleMode.addEventListener('click', () => {
+        syncConfig.mode = syncConfig.mode === 'live' ? 'demo' : 'live';
+        saveConfig();
+        syncConfigUI();
+        showToast(syncConfig.mode === 'live' ? 'تم تفعيل وضع الربط الحي مع n8n' : 'تم التحويل لوضع المحاكاة Demo');
+      });
+
+      document.getElementById('btn-save-sync').addEventListener('click', () => {
+        syncConfig.webhookUrl = webhookInput.value.trim() || ORDERS_WEBHOOK_URL;
+        syncConfig.campaignWebhookUrl = campaignInput.value.trim() || CAMPAIGN_WEBHOOK_URL;
+        syncConfig.stateUrl = stateUrlInput.value.trim();
+        saveConfig();
+        showToast('تم حفظ روابط الربط السحابي');
+      });
+
+      document.getElementById('btn-pull-state').addEventListener('click', async () => {
+        const url = stateUrlInput.value.trim();
+        if (!url.startsWith('https://')) {
+          showToast('أدخل رابط HTTPS صحيح لملف OFFICE_STATE.json أولاً');
+          return;
+        }
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && data.agents_registry) {
+            officeState = data;
+            saveState();
+            syncVisuals();
+            addLog('تمت مزامنة OFFICE_STATE.json من السحابة بنجاح.', 'ok');
+            showToast('تم تحديث حالة المكتب بنجاح');
+          }
+        } catch (e) {
+          showToast('تعذر سحب الملف من الرابط — تحقق من إعدادات CORS أو الرابط');
+        }
+      });
+
+      // Modal close buttons & backdrop clicks
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+        bd.addEventListener('click', (e) => {
+          if (e.target === bd) bd.classList.remove('open');
+        });
+      });
+
+      // =========================================================
+      // 10. ANIMATION LOOP & RESIZE
+      // =========================================================
+      const projVec = new THREE.Vector3();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        // Smooth camera interpolation
+        spherical.radius += (desiredSpherical.radius - spherical.radius) * 0.1;
+        spherical.theta += (desiredSpherical.theta - spherical.theta) * 0.1;
+        spherical.phi += (desiredSpherical.phi - spherical.phi) * 0.1;
+        camTarget.lerp(camDesiredTarget, 0.1);
+
+        camera.position.x = camTarget.x + spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+        camera.position.y = camTarget.y + spherical.radius * Math.cos(spherical.phi);
+        camera.position.z = camTarget.z + spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+        camera.lookAt(camTarget);
+
+        // Central CEO Hub rotation
+        hubCore.rotation.y = now * 0.0012;
+        hubCore.position.y = 0.72 + Math.sin(now * 0.0025) * 0.07;
+
+        // Animate Agents & Update Projected Labels
+        Object.keys(AGENT_META).forEach((id, idx) => {
+          const mesh = deskMeshes[id];
+          const st = officeState.agents_registry[id].status;
+          const t = now * 0.003 + idx;
+
+          if (st === 'WORKING') {
+            mesh.robot.position.y = 0.08 + Math.abs(Math.sin(t * 2.2)) * 0.12;
+            mesh.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.05);
+          } else if (st === 'WAITING_APPROVAL') {
+            mesh.robot.position.y = 0.08 + Math.sin(t * 1.5) * 0.04;
+            const pulse = 1 + Math.sin(now * 0.008) * 0.14;
+            mesh.ring.scale.setScalar(pulse);
+            mesh.beacon.scale.setScalar(1 + Math.sin(now * 0.01) * 0.35);
+          } else {
+            mesh.robot.position.y = 0.08 + Math.sin(t * 0.6) * 0.02;
+            mesh.ring.scale.setScalar(1);
+            mesh.beacon.scale.setScalar(1);
+          }
+
+          // Project 3D anchor above robot head to 2D screen
+          projVec.set(AGENT_META[id].pos[0], 1.55, AGENT_META[id].pos[2]);
+          projVec.project(camera);
+          const lbl = labelElements[id];
+          if (projVec.z < 1) {
+            const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+            lbl.style.display = 'flex';
+            lbl.style.left = x + 'px';
+            lbl.style.top = y + 'px';
+          } else {
+            lbl.style.display = 'none';
+          }
+        });
+
+        // Animate Handoff Lines
+        for (let i = activeHandoffs.length - 1; i >= 0; i--) {
+          const h = activeHandoffs[i];
+          const progress = (now - h.startTime) / h.duration;
+          if (progress >= 1) {
+            scene.remove(h.line);
+            scene.remove(h.pulse);
+            h.lineGeo.dispose();
+            h.lineMat.dispose();
+            activeHandoffs.splice(i, 1);
+          } else {
+            const pt = h.curve.getPoint(progress);
+            h.pulse.position.copy(pt);
+            h.lineMat.opacity = progress > 0.8 ? (1 - progress) * 5 : 0.9;
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Initialize
+      syncConfigUI();
+      syncVisuals();
+      renderLogs();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
