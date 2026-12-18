@@ -1144,7 +1144,16 @@
 
       const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // WebGL fallback: if the device/browser can't create a 3D context, keep every button, tab and the PIN guard working
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      } catch (e) {
+        const fallbackEl = document.createElement('div');
+        fallbackEl.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px;text-align:center;padding:24px;';
+        fallbackEl.textContent = 'العرض ثلاثي الأبعاد غير مدعوم على المتصفح ده — كل أزرار المكتب والإرسال شغالة عادي.';
+        renderer = { domElement: fallbackEl, setPixelRatio() {}, setSize() {}, render() {} };
+      }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
       container.appendChild(renderer.domElement);
