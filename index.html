@@ -509,6 +509,19 @@
     }
 
     .btn-solid.green { background: var(--green); color: #052e16; }
+    .live-card { border-radius: 14px; padding: 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.7; }
+    .live-card.wa { background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(5,46,22,0.55)); border: 1px solid rgba(16,185,129,0.55); box-shadow: 0 0 18px var(--green-glow); }
+    .live-card.summary { background: rgba(14,165,233,0.12); border: 1px solid rgba(14,165,233,0.45); }
+    .live-card-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 6px; }
+    .live-card-head button { background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
+    .wa-summary { white-space: pre-wrap; background: rgba(0,0,0,0.25); border-radius: 10px; padding: 8px; margin-bottom: 8px; max-height: 180px; overflow: auto; }
+    .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .sum-cell { background: rgba(0,0,0,0.25); border-radius: 10px; padding: 6px 8px; }
+    .sum-cell b { display: block; font-size: 15px; }
+    .mini-form { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+    .mini-form summary { cursor: pointer; font-weight: 700; font-size: 12.5px; color: var(--cyan); }
+    .mini-form .input-ctrl { margin-top: 6px; }
+    .mini-form .form-row { margin-top: 6px; }
     .btn-solid.amber { background: var(--amber); color: #1c1917; }
     .btn-solid.red { background: var(--red); color: #fff; }
     .btn-solid.ghost {
@@ -828,6 +841,7 @@
     <div class="sheet-body">
       <!-- Tab 1: Dispatch -->
       <div id="pane-dispatch" class="tab-pane active">
+        <div id="wa-confirm-slot"></div>
         <div class="quick-grid">
           <button id="btn-sim-order" class="flow-btn primary" type="button">
             <span class="flow-btn-title">طلب واتساب (سعر رسمي)</span>
@@ -863,6 +877,28 @@
           <div class="section-sub">أصناف المحل الحقيقية (من المحرك الدائم)</div>
           <input id="catalog-search-input" class="input-ctrl" type="search" dir="rtl" autocomplete="off" placeholder="ابحث باسم الصنف أو الكود… (مثلاً: صابون، شامبو)" style="margin-bottom:6px" />
           <div id="catalog-status" class="stock-meta" style="margin-bottom:6px"></div>
+          <div class="form-row" style="margin-bottom:6px">
+            <button id="btn-daily-summary" class="btn-solid amber" style="flex:1" type="button">إغلاق اليوم والنواقص</button>
+          </div>
+          <div id="daily-summary-slot"></div>
+          <details id="add-item-form" class="mini-form">
+            <summary>+ إضافة صنف سايب / تعديل تكلفة</summary>
+            <select id="ai-mode" class="input-ctrl">
+              <option value="add">إضافة صنف جديد</option>
+              <option value="update_cost">تعديل تكلفة صنف موجود (بالـ SKU)</option>
+            </select>
+            <input id="ai-sku" class="input-ctrl" type="text" dir="ltr" placeholder="SKU الصنف (مطلوب للتعديل)" style="display:none" />
+            <input id="ai-name" class="input-ctrl" type="text" placeholder="اسم الصنف" />
+            <input id="ai-category" class="input-ctrl" type="text" placeholder="القسم (منظفات / تجميل / ورقيات / إكسسوارات…)" />
+            <div class="form-row">
+              <input id="ai-cost" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="التكلفة ج" style="flex:1" />
+              <input id="ai-price" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="سعر البيع ج" style="flex:1" />
+              <input id="ai-stock" class="input-ctrl" type="number" inputmode="numeric" min="0" step="1" placeholder="المخزون" style="flex:1" />
+            </div>
+            <div class="form-row">
+              <button id="btn-ai-save" class="btn-solid green" style="flex:1" type="button">حفظ في الكتالوج</button>
+            </div>
+          </details>
           <div id="stock-list" class="stock-list"></div>
         </div>
 
@@ -1549,9 +1585,10 @@
         document.getElementById('stat-idle').textContent = String(cIdle);
 
         const pendingApprovals = officeState.approval_queue.filter((a) => a.status === 'PENDING');
-        document.getElementById('approval-count').textContent = String(pendingApprovals.length);
+        const shownPending = liveApprovalsActive ? liveApprovals.length : pendingApprovals.length;
+        document.getElementById('approval-count').textContent = String(shownPending);
         const btnApp = document.getElementById('btn-approvals');
-        if (pendingApprovals.length > 0) {
+        if (shownPending > 0) {
           btnApp.classList.add('has-alerts');
           hubRingMat.color.setHex(0xf59e0b);
           hubCoreMat.color.setHex(0xf59e0b);
@@ -1687,6 +1724,225 @@
         return id;
       }
 
+      // Generic call to the permanent engine (Apps Script). Never contains a PIN in code: the PIN is read from this device's localStorage.
+      async function callEngine(route, fields, opts) {
+        opts = opts || {};
+        const pin = getPin();
+        if (!pin) {
+          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول'); openSyncTabForPin(); }
+          return null;
+        }
+        const url = (syncConfig.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL).trim();
+        fields = fields || {};
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(Object.assign({}, fields, {
+              project: 'Tarkiba_AI_Office',
+              route: route,
+              event: route,
+              secret_pin: pin,
+              timestamp: new Date().toISOString(),
+              payload: fields
+            }))
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          let data = null;
+          try { data = JSON.parse(await res.text()); } catch (e) { data = {}; }
+          if (data && data.status === 'UNAUTHORIZED_REQUEST') {
+            if (!opts.silent) { showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط'); openSyncTabForPin(); }
+            return null;
+          }
+          return data || {};
+        } catch (err) {
+          if (!opts.silent) showToast('تعذر الوصول للمحرك الدائم الآن');
+          return null;
+        }
+      }
+      function engineError(data) {
+        if (!data) return '';
+        const st = String(data.status || '').toUpperCase();
+        if (data.ok === false || data.success === false || st.indexOf('ERROR') !== -1 || st.indexOf('INVALID') !== -1 || st === 'FAILED') {
+          return data.message || data.error || st || 'خطأ من المحرك';
+        }
+        return '';
+      }
+      function numTxt(v) {
+        if (v === undefined || v === null || v === '') return '—';
+        const n = Number(String(v).replace(/[^0-9.\-]/g, ''));
+        return isNaN(n) ? escHtml(v) : n.toLocaleString('ar-EG', { maximumFractionDigits: 2 });
+      }
+
+      // ---- 1. WhatsApp confirmation card ----
+      function safeWaUrl(u) {
+        u = String(u || '').trim();
+        return /^(https:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\/|whatsapp:\/\/)/i.test(u) ? u : '';
+      }
+      function showWhatsAppCard(data) {
+        const slot = document.getElementById('wa-confirm-slot');
+        const url = safeWaUrl(data.whatsapp_url);
+        if (!slot || !url) return;
+        slot.innerHTML = '<div class="live-card wa">' +
+          '<div class="live-card-head"><span>✅ طلب مؤكد' + (data.order_id ? ' — ' + escHtml(data.order_id) : '') + '</span><button type="button" id="wa-card-close" aria-label="إغلاق">×</button></div>' +
+          '<div class="wa-summary">' + escHtml(data.whatsapp_summary_text || '') + '</div>' +
+          '<button id="wa-card-send" class="btn-solid green" style="width:100%" type="button">إرسال تأكيد واتساب للعميل</button>' +
+        '</div>';
+        document.getElementById('wa-card-send').addEventListener('click', () => {
+          window.open(url, '_blank', 'noopener');
+        });
+        document.getElementById('wa-card-close').addEventListener('click', () => { slot.innerHTML = ''; });
+        const dispatchBtn = document.querySelector('.tab-btn[data-tab="dispatch"]');
+        if (dispatchBtn && !dispatchBtn.classList.contains('active')) dispatchBtn.click();
+        showToast('الطلب اتأكد — زرار تأكيد الواتساب جاهز');
+      }
+
+      // ---- 2. Live approvals (get_approvals / resolve_approval) ----
+      let liveApprovals = [];
+      let liveApprovalsActive = false;
+      function normalizeApprovals(data) {
+        let list = Array.isArray(data) ? data
+          : (data && (data.approvals || data.pending || data.items || data.results || data.data)) || [];
+        if (!Array.isArray(list)) list = [];
+        return list.map((o) => ({
+          id: pickField(o, ['approval_id', 'Approval_ID', 'id', 'ID']),
+          agent: pickField(o, ['requesting_agent', 'Requesting_Agent', 'agent', 'agentId']),
+          ref: pickField(o, ['reference_id', 'Reference_ID', 'order_id', 'campaign_id', 'ref']),
+          type: pickField(o, ['approval_type', 'Approval_Type', 'type']),
+          oldV: pickField(o, ['old_value', 'Old_Value']),
+          newV: pickField(o, ['proposed_value', 'Proposed_Value', 'details', 'title']),
+          time: pickField(o, ['timestamp', 'Timestamp', 'created_at'])
+        })).filter((a) => a.id !== '');
+      }
+      function liveApprovalsEnabled() {
+        return syncConfig.mode === 'live' && (syncConfig.engine || 'apps_script_permanent') === 'apps_script_permanent' && !!getPin();
+      }
+      async function refreshLiveApprovals(opts) {
+        opts = opts || {};
+        if (!liveApprovalsEnabled()) { liveApprovalsActive = false; return null; }
+        const data = await callEngine('get_approvals', {}, { silent: !!opts.silent });
+        if (!data) return null;
+        liveApprovals = normalizeApprovals(data);
+        liveApprovalsActive = true;
+        const count = (data.count !== undefined && !isNaN(Number(data.count))) ? Number(data.count) : liveApprovals.length;
+        document.getElementById('approval-count').textContent = String(count);
+        document.getElementById('btn-approvals').classList.toggle('has-alerts', count > 0);
+        if (opts.render) renderLiveApprovals();
+        return liveApprovals;
+      }
+      function renderLiveApprovals() {
+        const body = document.getElementById('approvals-modal-body');
+        if (!liveApprovals.length) {
+          body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 8px;font-size:13px;">مفيش موافقات معلقة دلوقتي ✅</div>';
+          return;
+        }
+        body.innerHTML = liveApprovals.map((a) =>
+          '<div class="approval-item">' +
+            '<span class="approval-tag">' + escHtml(a.type || 'موافقة') + '</span>' +
+            '<div class="approval-title">' + escHtml(a.ref || a.id) + (a.agent ? ' • ' + escHtml(a.agent) : '') + '</div>' +
+            '<div class="approval-details">' + (a.oldV ? escHtml(a.oldV) + ' ← ' : '') + escHtml(a.newV) + (a.time ? '<br><span class="stock-meta">' + escHtml(a.time) + '</span>' : '') + '</div>' +
+            '<input class="input-ctrl live-note-input" data-id="' + escHtml(a.id) + '" type="text" placeholder="ملاحظة (اختياري)" />' +
+            '<div class="approval-actions">' +
+              '<button class="btn-solid green btn-live-approve" data-id="' + escHtml(a.id) + '" type="button">موافقة ✅</button>' +
+              '<button class="btn-solid red btn-live-reject" data-id="' + escHtml(a.id) + '" type="button">رفض ❌</button>' +
+            '</div>' +
+          '</div>'
+        ).join('');
+        const act = async (btn, approved) => {
+          const id = btn.dataset.id;
+          const noteEl = body.querySelector('.live-note-input[data-id="' + id + '"]');
+          body.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+          const data = await callEngine('resolve_approval', {
+            approval_id: id,
+            decision: approved ? 'APPROVED' : 'REJECTED',
+            approved: approved,
+            note: noteEl ? noteEl.value.trim() : ''
+          });
+          const err = engineError(data);
+          if (data && !err) {
+            showToast(approved ? 'تمت الموافقة ✅' : 'تم الرفض ❌');
+            addLog('بوابة الموافقات: ' + (approved ? 'موافقة' : 'رفض') + ' على ' + id, approved ? 'ok' : 'warn');
+            if (data.status === 'CONFIRMED' && data.whatsapp_url) showWhatsAppCard(data);
+          } else if (err) {
+            showToast('المحرك رفض العملية: ' + err);
+          }
+          await refreshLiveApprovals({ render: true });
+        };
+        body.querySelectorAll('.btn-live-approve').forEach((b) => b.addEventListener('click', () => act(b, true)));
+        body.querySelectorAll('.btn-live-reject').forEach((b) => b.addEventListener('click', () => act(b, false)));
+      }
+
+      // ---- 3. Daily close & shortages ----
+      async function runDailySummary() {
+        const slot = document.getElementById('daily-summary-slot');
+        slot.innerHTML = '<div class="live-card summary">جاري تجهيز ملخص اليوم…</div>';
+        let today = '';
+        try { today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); } catch (e) { today = new Date().toISOString().slice(0, 10); }
+        const data = await callEngine('daily_summary', { date: today, low_stock_threshold: 5 });
+        if (!data) { slot.innerHTML = ''; return; }
+        const err = engineError(data);
+        if (err) { slot.innerHTML = '<div class="live-card summary">' + escHtml(err) + '</div>'; return; }
+        const d = data.summary || data.data || data;
+        const ordersN = pickField(d, ['orders_count', 'today_orders', 'orders_today', 'orders', 'total_orders']);
+        const sales = pickField(d, ['total_sales', 'sales', 'revenue', 'total_revenue', 'gross_sales']);
+        const waste = pickField(d, ['waste_2pct', 'waste', 'waste_egp', 'Waste_2Pct_EGP']);
+        const profit = pickField(d, ['net_profit', 'profit', 'Net_Profit_EGP']);
+        let shortages = d.shortages || d.low_stock || d.low_stock_items || d.nawaqes || [];
+        if (!Array.isArray(shortages)) shortages = [];
+        const noCost = pickField(d, ['missing_cost_count', 'no_cost_count', 'items_without_cost', 'without_cost_count']);
+        const shortHtml = shortages.length
+          ? shortages.map((x) => {
+              if (typeof x !== 'object') return '<div>• ' + escHtml(x) + '</div>';
+              return '<div>• ' + escHtml(pickField(x, ['name', 'Product_Name', 'sku', 'SKU'])) + ' — ' + numTxt(pickField(x, ['stock', 'current_stock', 'Current_Stock', 'qty'])) + ' قطعة</div>';
+            }).join('')
+          : '<div>مفيش نواقص (كل الأصناف فوق 5 قطع) ✅</div>';
+        slot.innerHTML = '<div class="live-card summary">' +
+          '<div class="live-card-head"><span>📊 إغلاق اليوم ' + escHtml(d.date || today) + '</span><button type="button" id="sum-close" aria-label="إغلاق">×</button></div>' +
+          '<div class="sum-grid">' +
+            '<div class="sum-cell">طلبات اليوم<b>' + numTxt(ordersN) + '</b></div>' +
+            '<div class="sum-cell">إجمالي المبيعات<b>' + numTxt(sales) + ' ج</b></div>' +
+            '<div class="sum-cell">الهالك 2%<b>' + numTxt(waste) + ' ج</b></div>' +
+            '<div class="sum-cell">صافي الربح<b>' + numTxt(profit) + ' ج</b></div>' +
+          '</div>' +
+          '<div style="font-weight:700">النواقص (5 قطع أو أقل):</div>' + shortHtml +
+          '<div style="margin-top:6px">أصناف بدون تكلفة: <b>' + numTxt(noCost === '' ? 0 : noCost) + '</b></div>' +
+        '</div>';
+        document.getElementById('sum-close').addEventListener('click', () => { slot.innerHTML = ''; });
+      }
+
+      // ---- 4. Add loose item / update cost ----
+      async function saveCatalogItem() {
+        const mode = document.getElementById('ai-mode').value;
+        const v = (id) => document.getElementById(id).value.trim();
+        const fields = {
+          action: mode,
+          sku: v('ai-sku'),
+          name: v('ai-name'),
+          category: v('ai-category'),
+          cost: v('ai-cost') === '' ? '' : Number(v('ai-cost')),
+          price: v('ai-price') === '' ? '' : Number(v('ai-price')),
+          stock: v('ai-stock') === '' ? '' : Number(v('ai-stock'))
+        };
+        if (mode === 'update_cost') {
+          if (!fields.sku || fields.cost === '') { showToast('اكتب الـ SKU والتكلفة الجديدة'); return; }
+        } else {
+          if (!fields.name || fields.price === '') { showToast('اكتب اسم الصنف وسعر البيع على الأقل'); return; }
+        }
+        const btn = document.getElementById('btn-ai-save');
+        btn.disabled = true;
+        const data = await callEngine('add_catalog_item', fields);
+        btn.disabled = false;
+        if (!data) return;
+        const err = engineError(data);
+        if (err) { showToast('المحرك رفض الحفظ: ' + err); return; }
+        showToast(mode === 'update_cost' ? 'تم تحديث التكلفة ✅' : 'تمت إضافة الصنف ✅' + (data.sku ? ' (' + data.sku + ')' : ''));
+        addLog('الكتالوج: ' + (mode === 'update_cost' ? 'تعديل تكلفة ' + fields.sku : 'إضافة ' + fields.name), 'ok');
+        ['ai-sku', 'ai-name', 'ai-category', 'ai-cost', 'ai-price', 'ai-stock'].forEach((id) => { document.getElementById(id).value = ''; });
+        const csi = document.getElementById('catalog-search-input');
+        if (csi) csi.value = '';
+        searchCatalog('', { silent: true });
+      }
+
       function openSyncTabForPin() {
         const btn = document.querySelector('.tab-btn[data-tab="sync"]');
         if (btn) btn.click();
@@ -1740,7 +1996,9 @@
           }
           const st = data && data.status ? ' — الحالة: ' + data.status : '';
           addLog('تم إرسال الحدث (' + eventType + ') إلى ' + engineLabel + st, 'ok');
-          return true;
+          if (data && data.status === 'CONFIRMED' && data.whatsapp_url) showWhatsAppCard(data);
+          if (engine === 'apps_script_permanent') setTimeout(() => refreshLiveApprovals({ silent: true }), 800);
+          return data || true;
         } catch (err) {
           addLog('تعذر الوصول لـ ' + engineLabel + ' الآن — تم تشغيل المحاكاة المحلية تلقائياً.', 'warn');
           showToast('تعذر الاتصال بالمحرك، تم التشغيل في وضع المحاكاة');
@@ -2109,10 +2367,29 @@
       });
 
       // Approvals Modal
-      document.getElementById('btn-approvals').addEventListener('click', () => {
+      document.getElementById('btn-approvals').addEventListener('click', async () => {
+        if (liveApprovalsEnabled()) {
+          document.getElementById('approvals-modal-body').innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 8px;font-size:13px;">جاري تحميل الموافقات المعلقة…</div>';
+          openModal('modal-approvals');
+          const r = await refreshLiveApprovals({ render: true });
+          if (r === null) renderApprovalsModal();
+          return;
+        }
         renderApprovalsModal();
         openModal('modal-approvals');
       });
+
+      // Daily close, add-item form, approvals auto-refresh
+      document.getElementById('btn-daily-summary').addEventListener('click', runDailySummary);
+      document.getElementById('btn-ai-save').addEventListener('click', saveCatalogItem);
+      document.getElementById('ai-mode').addEventListener('change', (e) => {
+        const upd = e.target.value === 'update_cost';
+        document.getElementById('ai-sku').style.display = upd ? '' : 'none';
+        ['ai-name', 'ai-category', 'ai-price', 'ai-stock'].forEach((id) => { document.getElementById(id).style.display = upd ? 'none' : ''; });
+      });
+      setTimeout(() => refreshLiveApprovals({ silent: true }), 1200);
+      setInterval(() => { if (!document.hidden) refreshLiveApprovals({ silent: true }); }, 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLiveApprovals({ silent: true }); });
 
       // JSON State Modal
       document.getElementById('btn-view-json').addEventListener('click', () => {
@@ -2212,6 +2489,7 @@
         saveConfig();
         syncConfigUI();
         showToast(newPin ? 'تم حفظ الإعدادات والـ PIN على الجهاز ده' : 'تم حفظ إعدادات الربط');
+        refreshLiveApprovals({ silent: true });
       });
 
       document.getElementById('btn-pull-state').addEventListener('click', async () => {
