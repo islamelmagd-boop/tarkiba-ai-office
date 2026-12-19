@@ -1,6 +1,6 @@
 // Tarkiba 3D — light Network-First service worker.
 // Only same-origin GET files are touched. API calls (Apps Script / n8n) and any POST are never intercepted or cached.
-const CACHE = 'tarkiba-3d-v1';
+const CACHE = 'tarkiba-3d-v2';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

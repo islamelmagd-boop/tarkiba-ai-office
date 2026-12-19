@@ -2,10 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مكتب تركيبة الافتراضي 3D — Tarkiba AI Office</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>مكتب تركيبة 3D — Tarkiba AI Office</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0b1220" />
+  <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="تركيبة 3D" />
@@ -14,943 +14,538 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --bg-dark: #090d16;
-      --surface: rgba(15, 23, 42, 0.92);
-      --surface-solid: #0f172a;
-      --surface-elevated: #1e293b;
-      --border: rgba(148, 163, 184, 0.18);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --green: #10b981;
-      --green-glow: rgba(16, 185, 129, 0.28);
+      --navy: #0f172a;
+      --navy-2: #1e293b;
+      --page: #f4f7fb;
+      --card: #ffffff;
+      --line: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --sky: #0ea5e9;
+      --sky-soft: #e0f2fe;
+      --wood: #b7834f;
+      --wood-soft: #f6ead9;
+      --mint: #10b981;
+      --mint-soft: #d1fae5;
+      --violet: #8b5cf6;
+      --violet-soft: #ede9fe;
       --amber: #f59e0b;
-      --amber-glow: rgba(245, 158, 11, 0.32);
-      --slate: #64748b;
-      --cyan: #0ea5e9;
-      --fuchsia: #d946ef;
       --red: #ef4444;
+      --blue: #2563eb;
+      --shadow: 0 1px 2px rgba(15,23,42,0.04), 0 6px 18px rgba(15,23,42,0.06);
       --radius: 16px;
+      --top-h: 64px;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    body {
+      font-family: "Cairo", "Tajawal", "Segoe UI", system-ui, -apple-system, "Noto Sans Arabic", sans-serif;
+      background: var(--page);
+      color: var(--text);
       overflow: hidden;
-      background: var(--bg-dark);
-      color: var(--text-main);
-      font-family: 'Segoe UI', Tahoma, 'Helvetica Neue', Arial, sans-serif;
-      direction: rtl;
+      font-size: 13px;
     }
+    button { font-family: inherit; cursor: pointer; }
+    input, select, textarea { font-family: inherit; }
 
-    /* 3D Canvas Container */
-    #scene-container {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      z-index: 1;
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: relative; z-index: 40;
+      background: var(--navy);
+      color: #fff;
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      box-shadow: 0 4px 18px rgba(15,23,42,0.25);
     }
+    .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 11px; display: block; }
+    .brand-name { font-weight: 800; font-size: 17px; line-height: 1.1; }
+    .brand-sub { font-size: 10.5px; color: #93c5fd; }
+    .live-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(16,185,129,0.16); color: #6ee7b7;
+      border: 1px solid rgba(16,185,129,0.4);
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .live-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 1.8s infinite; }
+    .live-chip.demo { background: rgba(245,158,11,0.16); color: #fcd34d; border-color: rgba(245,158,11,0.4); }
+    .live-chip.demo .dot { background: #f59e0b; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); } 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+    .top-search {
+      flex: 1 1 220px; min-width: 140px; max-width: 360px;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; padding: 0 12px; height: 38px;
+    }
+    .top-search input { flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 12.5px; min-width: 0; }
+    .top-search input::placeholder { color: #94a3b8; }
+    .kpis { display: flex; gap: 8px; flex: 2 1 auto; overflow-x: auto; scrollbar-width: none; }
+    .kpis::-webkit-scrollbar { display: none; }
+    .kpi {
+      flex: 0 0 auto; min-width: 92px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 5px 10px;
+    }
+    .kpi-label { font-size: 10.5px; color: #94a3b8; white-space: nowrap; }
+    .kpi-val { font-size: 15px; font-weight: 800; white-space: nowrap; }
+    .kpi-val small { font-size: 10px; color: #94a3b8; font-weight: 600; }
+    .top-actions { display: flex; gap: 8px; flex-shrink: 0; margin-inline-start: auto; }
+    .top-btn {
+      position: relative; height: 38px; padding: 0 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #fff;
+      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .top-btn.primary { background: var(--blue); border-color: var(--blue); }
+    .badge-count {
+      min-width: 20px; height: 20px; border-radius: 999px; padding: 0 6px;
+      background: #334155; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .top-btn.has-alerts .badge-count { background: var(--red); animation: pulseRed 1.6s infinite; }
+    @keyframes pulseRed { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    .install-btn { display: none; background: linear-gradient(135deg, #10b981, #0ea5e9); border: none; color: #04263a; }
+    .install-btn.show { display: inline-flex; }
 
-    /* 3D Projected Arabic Labels Layer */
-    #labels-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 5;
-      overflow: hidden;
+    /* ---------- App grid ---------- */
+    .app {
+      flex: 1 1 auto; min-height: 0;
+      display: grid;
+      grid-template-columns: 320px 1fr 300px;
+      gap: 14px; padding: 14px;
     }
+    .side { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; scrollbar-width: thin; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .card-title { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .card-title .count { background: var(--sky-soft); color: #0369a1; border-radius: 8px; padding: 1px 8px; font-size: 11px; }
+    .link-btn { background: none; border: none; color: var(--blue); font-size: 11.5px; font-weight: 700; padding: 2px 4px; }
+    .section-sub { font-size: 12px; font-weight: 800; color: var(--text); margin: 10px 0 6px; }
+
+    /* ---------- Stage ---------- */
+    .stage {
+      position: relative; overflow: hidden; border-radius: 22px;
+      background: radial-gradient(120% 90% at 50% 35%, #ffffff 0%, #eef3fa 55%, #e3eaf4 100%);
+      border: 1px solid var(--line); box-shadow: var(--shadow);
+      min-height: 280px;
+    }
+    #scene-container { position: absolute; inset: 0; }
+    #scene-container canvas { display: block; touch-action: none; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .stage-chip {
+      position: absolute; top: 12px; right: 12px; z-index: 5;
+      background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow);
+      border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+    }
+    .stage-chip .d { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+    .hub-chip { right: auto; left: 12px; cursor: pointer; pointer-events: auto; }
+    .hub-chip.alert { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
 
     .agent-label {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 4px 9px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      pointer-events: auto;
-      cursor: pointer;
-      transition: border-color 0.25s, transform 0.2s, box-shadow 0.25s;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-      user-select: none;
+      position: absolute; transform: translate(-50%, -100%);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      pointer-events: auto; cursor: pointer; white-space: nowrap;
     }
-
-    .agent-label:active {
-      transform: translate(-50%, -100%) scale(0.95);
+    .agent-tag {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.96); border: 1px solid var(--line);
+      box-shadow: 0 2px 8px rgba(15,23,42,0.12);
+      border-radius: 10px; padding: 3px 9px; font-size: 11px; font-weight: 800; color: var(--text);
     }
-
-    .agent-label.status-WORKING {
-      border-color: var(--green);
-      box-shadow: 0 0 14px var(--green-glow);
+    .agent-label-state { font-weight: 600; color: var(--muted); font-size: 10px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+    .agent-label.status-WORKING .status-dot { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.22); }
+    .agent-label.status-WAITING_APPROVAL .status-dot { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.22); }
+    .agent-label.selected .agent-tag { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.2); }
+    .speech {
+      max-width: 170px; white-space: normal; text-align: center;
+      background: #fff; color: var(--text); border: 1px solid var(--line);
+      border-radius: 12px; padding: 5px 9px; font-size: 10.5px; font-weight: 700; line-height: 1.45;
+      box-shadow: 0 4px 14px rgba(15,23,42,0.15);
+      position: relative; opacity: 0; transform: translateY(6px) scale(0.95); transition: opacity .25s, transform .25s;
     }
+    .speech::after { content: ""; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+    .speech.show { opacity: 1; transform: none; }
+    body.hide-names #labels-layer { display: none; }
 
-    .agent-label.status-WAITING_APPROVAL {
-      border-color: var(--amber);
-      box-shadow: 0 0 16px var(--amber-glow);
-      animation: labelPulse 1.4s infinite ease-in-out;
+    .cam-dock {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 6;
+      display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(15,23,42,0.12);
+      border-radius: 16px; padding: 5px; max-width: calc(100% - 20px); overflow-x: auto; scrollbar-width: none;
     }
-
-    @keyframes labelPulse {
-      0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.35); }
-      50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.85); }
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: var(--slate);
-    }
-
-    .status-WORKING .status-dot {
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-    }
-
-    .status-WAITING_APPROVAL .status-dot {
-      background: var(--amber);
-      box-shadow: 0 0 8px var(--amber);
-    }
-
-    .agent-label-name {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .agent-label-state {
-      font-size: 9.5px;
-      color: var(--text-muted);
-    }
-
-    .status-WORKING .agent-label-state { color: #6ee7b7; }
-    .status-WAITING_APPROVAL .agent-label-state { color: #fcd34d; }
-
-    /* Top HUD Bar */
-    .top-hud {
-      position: fixed;
-      top: 10px;
-      right: 10px;
-      left: 10px;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      pointer-events: none;
-    }
-
-    .hud-card {
-      pointer-events: auto;
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    }
-
-    .brand-title {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .brand-title h1 {
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: -0.2px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .brand-sub {
-      font-size: 10.5px;
-      color: var(--text-muted);
-    }
-
-    .mode-pill {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(14, 165, 233, 0.16);
-      color: #7dd3fc;
-      border: 1px solid rgba(14, 165, 233, 0.35);
-    }
-
-    .mode-pill.live {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-      border-color: rgba(16, 185, 129, 0.45);
-    }
-
-    .hud-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      pointer-events: auto;
-    }
-
-    .icon-btn {
-      position: relative;
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      border-radius: 12px;
-      height: 40px;
-      padding: 0 12px;
-      font-size: 12px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      transition: background 0.2s, border-color 0.2s, transform 0.15s;
-      font-family: inherit;
-    }
-
-    .icon-btn:active {
-      transform: scale(0.95);
-    }
-
-    .icon-btn.has-alerts {
-      border-color: var(--amber);
-      background: rgba(245, 158, 11, 0.18);
-      color: #fde68a;
-      animation: labelPulse 1.5s infinite;
-    }
-
-    .badge-count {
-      background: var(--amber);
-      color: #090d16;
-      font-size: 11px;
-      font-weight: 800;
-      min-width: 20px;
-      height: 20px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 5px;
-    }
-
-    /* Camera Presets & Status Strip */
-    .cam-strip {
-      position: fixed;
-      top: 66px;
-      right: 10px;
-      left: 10px;
-      z-index: 15;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    .cam-pills {
-      display: flex;
-      gap: 5px;
-      pointer-events: auto;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .cam-pills::-webkit-scrollbar { display: none; }
-
+    .cam-dock::-webkit-scrollbar { display: none; }
     .cam-btn {
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      font-family: inherit;
-      transition: all 0.2s;
+      flex: 0 0 auto; border: none; background: transparent; color: #334155; border-radius: 11px;
+      padding: 6px 10px; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px;
     }
+    .cam-btn .ic { font-size: 16px; line-height: 1; }
+    .cam-btn.active { background: var(--sky-soft); color: #0369a1; }
+    .drawer-fab { display: none; }
 
-    .cam-btn.active, .cam-btn:hover {
-      background: rgba(14, 165, 233, 0.22);
-      border-color: var(--cyan);
-      color: var(--text-main);
+    /* ---------- Departments ---------- */
+    .dept {
+      display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--line);
+      background: #fff; margin-bottom: 8px; text-align: right; width: 100%;
     }
+    .dept:hover, .dept.active { border-color: #93c5fd; background: #f8fbff; }
+    .dept-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+    .dept-info { flex: 1; min-width: 0; }
+    .dept-name { font-weight: 800; font-size: 12.5px; color: var(--text); }
+    .dept-meta { font-size: 10.5px; color: var(--muted); }
+    .dept-bar { height: 6px; background: #eef2f7; border-radius: 99px; margin-top: 5px; overflow: hidden; }
+    .dept-bar > span { display: block; height: 100%; border-radius: 99px; transition: width .4s; }
+    .team-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 12px; }
+    .team-row:last-child { border-bottom: none; }
+    .team-row b { font-size: 14px; }
+    .leg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-inline-end: 6px; }
 
-    .legend-pill {
-      pointer-events: auto;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 10.5px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
+    /* ---------- Selected robot ---------- */
+    .robot-card { text-align: center; }
+    .robot-avatar { width: 74px; height: 74px; margin: 0 auto 6px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #ffffff, #e7eef7); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; position: relative; }
+    .robot-avatar .online { position: absolute; bottom: 4px; left: 6px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: #10b981; }
+    .robot-avatar.st-WORKING .online { background: #f59e0b; }
+    .robot-avatar.st-WAITING_APPROVAL .online { background: #ef4444; }
+    .robot-name { font-weight: 800; font-size: 15px; }
+    .robot-role { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .robot-task { font-size: 11.5px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; text-align: right; margin: 8px 0; line-height: 1.6; }
 
-    .leg-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: var(--text-muted);
-    }
-
-    .leg-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-    }
-
-    /* Bottom Sheet */
-    .bottom-sheet {
-      position: fixed;
-      right: 0;
-      left: 0;
-      bottom: 0;
-      z-index: 25;
-      background: var(--surface);
-      backdrop-filter: blur(16px);
-      border-top: 1px solid var(--border);
-      border-radius: 22px 22px 0 0;
-      box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.5);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-      max-height: 74vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .bottom-sheet.collapsed {
-      transform: translateY(calc(100% - 62px));
-    }
-
-    .sheet-handle-bar {
-      padding: 10px 16px 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      user-select: none;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-    }
-
-    .handle-pill {
-      width: 40px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.45);
-    }
-
-    .sheet-header-row {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .sheet-toggle-hint {
-      font-size: 11px;
-      color: var(--cyan);
-      font-weight: 600;
-    }
-
-    /* Tabs */
-    .sheet-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 10px 14px 6px;
-    }
-
-    .tab-btn {
-      background: rgba(30, 41, 59, 0.7);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      border-radius: 10px;
-      padding: 8px 6px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.2s;
-    }
-
-    .tab-btn.active {
-      background: rgba(14, 165, 233, 0.2);
-      border-color: var(--cyan);
-      color: var(--text-main);
-    }
-
-    .sheet-body {
-      padding: 10px 14px 18px;
-      overflow-y: auto;
-      flex: 1;
-    }
-
-    .tab-pane {
-      display: none;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .tab-pane.active {
-      display: flex;
-    }
-
-    /* Action Grid */
-    .quick-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-
+    /* ---------- Quick actions ---------- */
+    .quick-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
     .flow-btn {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 11px;
-      text-align: right;
-      color: var(--text-main);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-family: inherit;
-      transition: border-color 0.2s, transform 0.15s, background 0.2s;
+      display: flex; align-items: center; gap: 10px; text-align: right; width: 100%;
+      background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; color: var(--text);
+      transition: transform .12s, box-shadow .12s;
     }
+    .flow-btn:active { transform: scale(0.98); }
+    .flow-btn:hover { box-shadow: var(--shadow); }
+    .flow-ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+    .flow-btn-title { display: block; font-weight: 800; font-size: 12.5px; }
+    .flow-btn-desc { display: block; font-size: 10.5px; color: var(--muted); }
+    .flow-btn.primary .flow-ic { background: var(--wood-soft); }
+    .flow-btn.accent .flow-ic { background: var(--violet-soft); }
+    .flow-btn.warn .flow-ic { background: #fef3c7; }
+    .flow-btn.info .flow-ic { background: var(--sky-soft); }
 
-    .flow-btn:active {
-      transform: scale(0.97);
-    }
-
-    .flow-btn.primary { border-color: rgba(16, 185, 129, 0.45); }
-    .flow-btn.warn { border-color: rgba(245, 158, 11, 0.5); }
-    .flow-btn.accent { border-color: rgba(217, 70, 239, 0.45); }
-    .flow-btn.info { border-color: rgba(14, 165, 233, 0.45); }
-
-    .flow-btn-title {
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .flow-btn-desc {
-      font-size: 10.5px;
-      color: var(--text-muted);
-      line-height: 1.35;
-    }
-
-    /* Form Controls */
-    .form-box {
-      background: rgba(30, 41, 59, 0.55);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .form-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: #cbd5e1;
-    }
-
-    .form-row {
-      display: flex;
-      gap: 6px;
-    }
-
+    /* ---------- Forms & buttons ---------- */
     .input-ctrl, .select-ctrl {
-      width: 100%;
-      background: #090d16;
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      border-radius: 10px;
-      padding: 9px 10px;
-      font-size: 12px;
-      font-family: inherit;
-      outline: none;
+      width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #f8fafc;
+      padding: 0 10px; font-size: 12.5px; color: var(--text); outline: none; margin-bottom: 6px;
     }
-
-    .input-ctrl:focus, .select-ctrl:focus {
-      border-color: var(--cyan);
-    }
-
+    .input-ctrl:focus, .select-ctrl:focus { border-color: #93c5fd; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }
+    .form-row { display: flex; gap: 6px; align-items: center; }
+    .form-row .input-ctrl, .form-row .select-ctrl { margin-bottom: 0; }
+    .form-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+    .form-title { font-weight: 800; font-size: 12.5px; margin-bottom: 6px; }
     .btn-solid {
-      background: var(--cyan);
-      color: #090d16;
-      border: none;
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      font-family: inherit;
+      border: none; border-radius: 10px; height: 38px; padding: 0 14px; font-size: 12.5px; font-weight: 800;
+      background: var(--blue); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
+    .btn-solid:disabled { opacity: .55; }
+    .btn-solid.green { background: var(--mint); }
+    .btn-solid.red { background: var(--red); }
+    .btn-solid.amber { background: var(--amber); color: #3b2300; }
+    .btn-solid.ghost { background: #fff; color: var(--text); border: 1px solid var(--line); }
+    .btn-solid.wide { width: 100%; }
+    .toggle-btn { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 12px; font-weight: 800; font-size: 12px; }
+    .toggle-btn.active { background: var(--mint); color: #fff; border-color: var(--mint); }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .mini-form { border: 1px dashed #cbd5e1; border-radius: 12px; padding: 8px 10px; margin: 8px 0; background: #fbfdff; }
+    .mini-form summary { font-weight: 800; font-size: 12px; cursor: pointer; color: #047857; padding: 2px 0; }
+    .mini-form[open] summary { margin-bottom: 8px; }
 
-    .btn-solid.green { background: var(--green); color: #052e16; }
-    .live-card { border-radius: 14px; padding: 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.7; }
-    .live-card.wa { background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(5,46,22,0.55)); border: 1px solid rgba(16,185,129,0.55); box-shadow: 0 0 18px var(--green-glow); }
-    .live-card.summary { background: rgba(14,165,233,0.12); border: 1px solid rgba(14,165,233,0.45); }
-    .live-card-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 6px; }
-    .live-card-head button { background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
-    .wa-summary { white-space: pre-wrap; background: rgba(0,0,0,0.25); border-radius: 10px; padding: 8px; margin-bottom: 8px; max-height: 180px; overflow: auto; }
-    .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-    .sum-cell { background: rgba(0,0,0,0.25); border-radius: 10px; padding: 6px 8px; }
-    .sum-cell b { display: block; font-size: 15px; }
-    .install-btn { display: none; background: linear-gradient(135deg, #10b981, #0ea5e9); color: #052e16; border: none; }
-    .install-btn.show { display: inline-flex; }
-    .order-card { background: rgba(30,41,59,0.6); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 11.5px; }
-    .order-card .order-top { display: flex; justify-content: space-between; gap: 6px; font-weight: 700; }
-    .order-card .order-items { color: var(--text-muted); margin: 3px 0; }
+    /* ---------- Lists ---------- */
+    .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .log-item { font-size: 11.5px; line-height: 1.6; padding: 7px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--line); border-inline-start: 3px solid #94a3b8; }
+    .log-item.type-ok { border-inline-start-color: var(--mint); }
+    .log-item.type-warn { border-inline-start-color: var(--amber); }
+    .log-item.type-err { border-inline-start-color: var(--red); }
+    .log-item.type-info { border-inline-start-color: var(--sky); }
+    .log-time { display: block; font-size: 10px; color: var(--muted); }
+    .stock-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; margin-top: 8px; }
+    .stock-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 12px; }
+    .stock-card.low { background: #fff7ed; border-color: #fed7aa; }
+    .stock-meta { font-size: 10.5px; color: var(--muted); }
+    .stock-qty { font-weight: 800; font-size: 11.5px; color: #047857; white-space: nowrap; }
+    .stock-card.low .stock-qty { color: #c2410c; }
+    .order-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; font-size: 11.5px; }
+    .order-card .order-top { display: flex; justify-content: space-between; gap: 6px; font-weight: 800; }
+    .order-card .order-items { color: var(--muted); margin: 3px 0; }
     .order-card .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
-    .order-card .btn-solid { padding: 6px 10px; font-size: 11.5px; }
-    .st-pill { border-radius: 999px; padding: 1px 8px; font-size: 10.5px; background: rgba(148,163,184,0.2); }
-    .st-pill.ok { background: rgba(16,185,129,0.25); color: #6ee7b7; }
-    .st-pill.wait { background: rgba(245,158,11,0.25); color: #fcd34d; }
-    .st-pill.bad { background: rgba(239,68,68,0.25); color: #fca5a5; }
-    .live-card.bundle { background: linear-gradient(135deg, rgba(217,70,239,0.18), rgba(14,165,233,0.18)); border: 1px solid rgba(217,70,239,0.5); }
-    .mini-form { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
-    .mini-form summary { cursor: pointer; font-weight: 700; font-size: 12.5px; color: var(--cyan); }
-    .mini-form .input-ctrl { margin-top: 6px; }
-    .mini-form .form-row { margin-top: 6px; }
-    .btn-solid.amber { background: var(--amber); color: #1c1917; }
-    .btn-solid.red { background: var(--red); color: #fff; }
-    .btn-solid.ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-main);
-    }
+    .order-card .btn-solid { height: 30px; padding: 0 10px; font-size: 11.5px; }
+    .st-pill { border-radius: 999px; padding: 1px 8px; font-size: 10.5px; background: #f1f5f9; color: #475569; font-weight: 700; }
+    .st-pill.ok { background: var(--mint-soft); color: #047857; }
+    .st-pill.wait { background: #fef3c7; color: #92400e; }
+    .st-pill.bad { background: #fee2e2; color: #b91c1c; }
 
-    /* Live Feed & Inventory */
-    .section-sub {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
+    /* ---------- Live cards ---------- */
+    .live-card { border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.6; border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow); }
+    .live-card.wa { background: #ecfdf5; border-color: #6ee7b7; }
+    .live-card.summary { background: #f0f9ff; border-color: #bae6fd; }
+    .live-card.bundle { background: linear-gradient(135deg, #faf5ff, #eff6ff); border-color: #d8b4fe; }
+    .live-card-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 6px; }
+    .live-card-head button { background: none; border: none; font-size: 18px; color: var(--muted); }
+    .wa-summary { white-space: pre-wrap; background: rgba(255,255,255,0.75); border-radius: 10px; padding: 8px; margin-bottom: 8px; font-size: 11.5px; }
+    .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .sum-cell { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 10.5px; color: var(--muted); }
+    .sum-cell b { display: block; font-size: 14px; color: var(--text); }
 
-    .log-list, .stock-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    /* ---------- Modals ---------- */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: #fff; border-radius: 20px; width: 100%; max-width: 520px; max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(15,23,42,0.3); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { margin: 0; font-size: 15px; }
+    .close-x { background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 10px; font-size: 18px; color: #334155; }
+    .modal-body { padding: 14px 16px; overflow-y: auto; }
+    .approval-item { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+    .approval-tag { display: inline-block; background: #fef3c7; color: #92400e; border-radius: 8px; padding: 2px 8px; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
+    .approval-title { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+    .approval-details { font-size: 12px; color: #334155; line-height: 1.7; margin-bottom: 8px; }
+    .approval-actions { display: flex; gap: 6px; }
+    .approval-actions .btn-solid { flex: 1; }
+    .json-preview { background: #0f172a; color: #a5f3fc; border-radius: 12px; padding: 10px; font-size: 10.5px; max-height: 50vh; overflow: auto; direction: ltr; text-align: left; }
 
-    .log-item {
-      background: rgba(30, 41, 59, 0.55);
-      border-right: 3px solid var(--cyan);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 11.5px;
-      line-height: 1.45;
-    }
-
-    .log-item.type-ok { border-right-color: var(--green); }
-    .log-item.type-warn { border-right-color: var(--amber); }
-    .log-item.type-err { border-right-color: var(--red); }
-
-    .log-time {
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-left: 6px;
-    }
-
-    .stock-card {
-      background: rgba(30, 41, 59, 0.6);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11.5px;
-    }
-
-    .stock-card.low {
-      border-color: var(--red);
-      background: rgba(239, 68, 68, 0.12);
-    }
-
-    .stock-meta {
-      font-size: 10.5px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .stock-qty {
-      font-weight: 800;
-      font-size: 12.5px;
-      color: #6ee7b7;
-    }
-
-    .stock-card.low .stock-qty { color: #fca5a5; }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(2, 6, 23, 0.76);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-card {
-      width: 100%;
-      max-width: 440px;
-      max-height: 82vh;
-      background: var(--surface-solid);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-    }
-
-    .modal-head {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .modal-head h2 {
-      font-size: 14.5px;
-      font-weight: 800;
-    }
-
-    .close-x {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      font-size: 15px;
-      cursor: pointer;
-    }
-
-    .modal-body {
-      padding: 14px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .approval-item {
-      background: rgba(30, 41, 59, 0.72);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .approval-tag {
-      display: inline-block;
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.2);
-      color: #fcd34d;
-      width: fit-content;
-    }
-
-    .approval-title {
-      font-size: 13px;
-      font-weight: 800;
-    }
-
-    .approval-details {
-      font-size: 11.5px;
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
-
-    .approval-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 2px;
-    }
-
-    .approval-actions button {
-      flex: 1;
-    }
-
-    /* Toggle Switch */
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12px;
-    }
-
-    .toggle-btn {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 12px;
-      color: var(--text-main);
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      font-family: inherit;
-    }
-
-    .toggle-btn.active {
-      background: var(--green);
-      color: #052e16;
-      border-color: var(--green);
-    }
-
-    /* Toast */
     #toast {
-      position: fixed;
-      top: 112px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      z-index: 60;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid var(--cyan);
-      color: var(--text-main);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s, transform 0.25s;
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
-      max-width: 92vw;
-      text-align: center;
+      position: fixed; z-index: 120; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+      background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 12.5px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: all .25s; max-width: 90vw; text-align: center; box-shadow: 0 10px 30px rgba(15,23,42,0.35);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .drawer-backdrop { display: none; }
+
+    /* ---------- Stage maximized ---------- */
+    body.stage-max .app { grid-template-columns: 1fr; padding: 8px; }
+    body.stage-max .side { display: none; }
+
+    /* ---------- Tablet / narrow landscape ---------- */
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 280px 1fr 260px; gap: 10px; padding: 10px; }
+      .kpi { min-width: 84px; }
+    }
+    @media (max-width: 980px) {
+      .top-search { display: none; }
     }
 
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .json-preview {
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      font-family: monospace;
-      font-size: 10.5px;
-      color: #7dd3fc;
-      direction: ltr;
-      text-align: left;
-      max-height: 220px;
-      overflow: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    @media (min-width: 768px) {
-      .bottom-sheet {
-        max-width: 560px;
-        right: 16px;
-        left: auto;
-        border-radius: 20px 20px 0 0;
-        border-left: 1px solid var(--border);
-        border-right: 1px solid var(--border);
+    /* ---------- Phone portrait: drawers ---------- */
+    @media (max-width: 760px), (orientation: portrait) and (max-width: 900px) {
+      :root { --top-h: 108px; }
+      .topbar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+      .brand-logo { width: 32px; height: 32px; }
+      .brand-name { font-size: 15px; }
+      .brand-sub { display: none; }
+      .top-btn .lbl { display: none; }
+      .top-btn { padding: 0 10px; height: 34px; }
+      .install-btn.show .lbl { display: inline; }
+      .kpis { order: 5; flex-basis: 100%; }
+      .kpi { min-width: 0; padding: 4px 10px; }
+      .kpi-val { font-size: 13.5px; }
+      .top-search { display: none; }
+      .app { grid-template-columns: 1fr; padding: 8px; gap: 0; }
+      .stage { border-radius: 18px; }
+      .side {
+        position: fixed; top: 0; bottom: 0; z-index: 70; width: min(88vw, 360px);
+        background: var(--page); padding: 14px 12px calc(20px + env(safe-area-inset-bottom));
+        transition: transform .3s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 40px rgba(15,23,42,0.25);
       }
-      .quick-grid {
-        grid-template-columns: repeat(2, 1fr);
+      .side-right { right: 0; transform: translateX(105%); }
+      .side-left { left: 0; transform: translateX(-105%); }
+      body.drawer-right .side-right, body.drawer-left .side-left { transform: none; }
+      .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(15,23,42,0.35); opacity: 0; pointer-events: none; transition: opacity .25s; }
+      body.drawer-right .drawer-backdrop, body.drawer-left .drawer-backdrop { opacity: 1; pointer-events: auto; }
+      .drawer-close { display: flex !important; }
+      .drawer-fab {
+        display: flex; position: absolute; top: 50%; z-index: 7; transform: translateY(-50%);
+        writing-mode: vertical-rl; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(15,23,42,0.15);
+        padding: 12px 6px; font-size: 11.5px; font-weight: 800; color: var(--text); gap: 6px; align-items: center;
       }
+      .drawer-fab.r { right: 0; border-radius: 12px 0 0 12px; border-right: none; }
+      .drawer-fab.l { left: 0; border-radius: 0 12px 12px 0; border-left: none; }
+      .drawer-fab .fab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+      .stage-chip { top: 8px; right: 8px; font-size: 10.5px; padding: 5px 10px; }
+      .hub-chip { left: 8px; right: auto; }
+      .cam-btn { min-width: 44px; padding: 5px 7px; font-size: 10px; }
     }
+    .drawer-close { display: none; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px; padding: 0 2px 4px; }
+    .drawer-close button { background: #fff; border: 1px solid var(--line); border-radius: 10px; width: 34px; height: 34px; font-size: 18px; }
   </style>
 </head>
 <body>
-  <div id="scene-container"></div>
-  <div id="labels-layer"></div>
-  <div id="toast"></div>
-
-  <!-- Top HUD -->
-  <header class="top-hud">
-    <div class="hud-card">
-      <div class="brand-title">
-        <h1>
-          <span>مكتب تركيبة 3D</span>
-          <span id="mode-badge" class="mode-pill live">المحرك الدائم حي</span>
-        </h1>
-        <div class="brand-sub">Tarkiba_AI_Office • عزل تام • العبور</div>
+  <!-- ===== Top bar ===== -->
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="icon-192.png" alt="تركيبة" />
+      <div>
+        <div class="brand-name">تركيبة 3D</div>
+        <div class="brand-sub">مكتب تركيبة الافتراضي • العبور</div>
       </div>
     </div>
-
-    <div class="hud-actions">
-      <button id="btn-install-app" class="icon-btn install-btn" type="button" title="تثبيت التطبيق على الموبايل">📲 تثبيت التطبيق على الموبايل</button>
-      <button id="btn-approvals" class="icon-btn" type="button" title="طابور الموافقات">
-        <span>الموافقات</span>
-        <span id="approval-count" class="badge-count">0</span>
-      </button>
+    <span id="mode-badge" class="live-chip"><span class="dot"></span><span id="mode-badge-text">مباشر الآن</span></span>
+    <label class="top-search">
+      <span>🔍</span>
+      <input id="top-search-input" type="search" autocomplete="off" placeholder="ابحث عن صنف بالاسم أو الكود…" />
+    </label>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">مبيعات اليوم</div><div class="kpi-val" id="kpi-sales">— <small>ج</small></div></div>
+      <div class="kpi"><div class="kpi-label">الطلبات</div><div class="kpi-val" id="kpi-orders">—</div></div>
+      <div class="kpi"><div class="kpi-label">صافي الربح</div><div class="kpi-val" id="kpi-profit">— <small>ج</small></div></div>
+      <div class="kpi"><div class="kpi-label">الروبوتات المتاحة</div><div class="kpi-val" id="kpi-robots">8 / 8</div></div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-install-app" class="top-btn install-btn" type="button" title="تثبيت التطبيق على الموبايل">📲 <span class="lbl">تثبيت التطبيق</span></button>
+      <button id="btn-approvals" class="top-btn primary" type="button" title="الموافقات">✅ <span class="lbl">الموافقات</span> <span id="approval-count" class="badge-count">0</span></button>
+      <button id="btn-settings" class="top-btn" type="button" title="الإعدادات / PIN">⚙️ <span class="lbl">الإعدادات / PIN</span></button>
     </div>
   </header>
 
-  <!-- Camera Presets & Legend -->
-  <div class="cam-strip">
-    <div class="cam-pills">
-      <button class="cam-btn active" data-cam="overview" type="button">نظرة شاملة</button>
-      <button class="cam-btn" data-cam="orders" type="button">صف الطلبات</button>
-      <button class="cam-btn" data-cam="market" type="button">صف السوق</button>
-      <button class="cam-btn" data-cam="top" type="button">من الأعلى</button>
-    </div>
-    <div class="legend-pill">
-      <span class="leg-item"><span class="leg-dot" style="background:#10b981"></span><span id="stat-working">0</span></span>
-      <span class="leg-item"><span class="leg-dot" style="background:#f59e0b"></span><span id="stat-waiting">0</span></span>
-      <span class="leg-item"><span class="leg-dot" style="background:#64748b"></span><span id="stat-idle">8</span></span>
-    </div>
-  </div>
+  <div class="app">
+    <!-- ===== Right panel: activity, orders, selected robot, quick tasks ===== -->
+    <aside id="panel-right" class="side side-right">
+      <div class="drawer-close"><span>الأنشطة والوكيل</span><button type="button" data-drawer-close>×</button></div>
+      <div id="wa-confirm-slot"></div>
+      <div id="bundle-slot"></div>
 
-  <!-- Bottom Sheet -->
-  <section id="bottom-sheet" class="bottom-sheet">
-    <div id="sheet-handle" class="sheet-handle-bar">
-      <div class="handle-pill"></div>
-      <div class="sheet-header-row">
-        <span>لوحة التحكم وتوزيع المهام</span>
-        <span id="sheet-toggle-label" class="sheet-toggle-hint">طي اللوحة ▾</span>
-      </div>
-    </div>
-
-    <div class="sheet-tabs">
-      <button class="tab-btn active" data-tab="dispatch" type="button">توزيع المهام</button>
-      <button class="tab-btn" data-tab="state" type="button">السجل والمخزن</button>
-      <button class="tab-btn" data-tab="sync" type="button">الربط والإعدادات</button>
-    </div>
-
-    <div class="sheet-body">
-      <!-- Tab 1: Dispatch -->
-      <div id="pane-dispatch" class="tab-pane active">
-        <div id="wa-confirm-slot"></div>
-        <div id="bundle-slot"></div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">⚡ مهام سريعة</div></div>
         <div class="quick-grid">
           <button id="btn-sim-order" class="flow-btn primary" type="button">
-            <span class="flow-btn-title">طلب واتساب (سعر رسمي)</span>
-            <span class="flow-btn-desc">السكرتير ← التشغيل ← المحاسب ← الذاكرة</span>
-          </button>
-          <button id="btn-sim-discount" class="flow-btn warn" type="button">
-            <span class="flow-btn-title">طلب بخصم خاص (بوابة موافقة)</span>
-            <span class="flow-btn-desc">يتوقف عند التشغيل بانتظار «موافق»</span>
+            <span class="flow-ic">💬</span>
+            <span><span class="flow-btn-title">طلب واتساب</span><span class="flow-btn-desc">السكرتير ← التشغيل ← المحاسب</span></span>
           </button>
           <button id="btn-sim-campaign" class="flow-btn accent" type="button">
-            <span class="flow-btn-title">مسار عرض سوق جديد</span>
-            <span class="flow-btn-desc">الباحث ← التسويق ← المصمم ← المدير الفني</span>
+            <span class="flow-ic">🎁</span>
+            <span><span class="flow-btn-title">مسار عرض سوق جديد</span><span class="flow-btn-desc">باكدج مقترح ← بوابة الموافقة</span></span>
+          </button>
+          <button id="btn-sim-discount" class="flow-btn warn" type="button">
+            <span class="flow-ic">🏷️</span>
+            <span><span class="flow-btn-title">خصم خاص</span><span class="flow-btn-desc">يتوقف عند بوابة موافقتك</span></span>
           </button>
           <button id="btn-sim-hr" class="flow-btn info" type="button">
-            <span class="flow-btn-title">فحص الـ HR وتعيين وكيل</span>
-            <span class="flow-btn-desc">يقترح وكيل مناديب العبور في الموافقات</span>
+            <span class="flow-ic">🧑‍💼</span>
+            <span><span class="flow-btn-title">فحص الـ HR</span><span class="flow-btn-desc">اقتراح وكيل جديد للموافقة</span></span>
           </button>
         </div>
-
-        <div class="form-box">
-          <div class="form-title">توجيه مهمة مخصصة لأي موظف</div>
-          <div class="form-row">
-            <select id="custom-agent-select" class="select-ctrl" style="max-width: 44%;"></select>
-            <input id="custom-task-input" class="input-ctrl" type="text" placeholder="اكتب المهمة (مثلاً: جهّز عرض صابون سايل)" />
-          </div>
-          <button id="btn-send-custom" class="btn-solid" type="button">إرسال المهمة للمكتب</button>
-        </div>
       </div>
 
-      <!-- Tab 2: Live Log & State -->
-      <div id="pane-state" class="tab-pane">
-        <div>
-          <div class="section-sub">أصناف المحل الحقيقية (من المحرك الدائم)</div>
-          <input id="catalog-search-input" class="input-ctrl" type="search" dir="rtl" autocomplete="off" placeholder="ابحث باسم الصنف أو الكود… (مثلاً: صابون، شامبو)" style="margin-bottom:6px" />
-          <div id="catalog-status" class="stock-meta" style="margin-bottom:6px"></div>
+      <div class="card robot-card" id="selected-robot-card">
+        <div class="card-head"><div class="card-title">🤖 الروبوت المختار</div></div>
+        <div id="robot-avatar" class="robot-avatar st-IDLE">
+          <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true">
+            <ellipse cx="32" cy="58" rx="16" ry="3" fill="#cbd5e1"/>
+            <rect x="9" y="24" width="6" height="14" rx="3" fill="#cbd5e1"/>
+            <rect x="49" y="24" width="6" height="14" rx="3" fill="#cbd5e1"/>
+            <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0"/>
+            <rect x="19" y="22" width="26" height="16" rx="8" fill="#0f172a"/>
+            <circle cx="26" cy="30" r="3.2" fill="#38bdf8"/>
+            <circle cx="38" cy="30" r="3.2" fill="#38bdf8"/>
+            <line x1="32" y1="11" x2="32" y2="5" stroke="#cbd5e1" stroke-width="2"/>
+            <circle cx="32" cy="4" r="2.6" fill="#0ea5e9"/>
+          </svg>
+          <span class="online"></span>
+        </div>
+        <div id="robot-name" class="robot-name">السكرتير</div>
+        <div id="robot-role" class="robot-role">OpenClaw / WhatsApp</div>
+        <span id="robot-status" class="st-pill ok">متاح</span>
+        <div id="robot-task" class="robot-task">لا توجد مهمة نشطة حالياً</div>
+        <select id="custom-agent-select" class="select-ctrl"></select>
+        <input id="custom-task-input" class="input-ctrl" type="text" placeholder="اكتب المهمة (مثلاً: جهّز عرض صابون سايل)" />
+        <button id="btn-send-custom" class="btn-solid wide" type="button">إرسال المهمة للروبوت</button>
+        <button id="btn-robot-details" class="link-btn" type="button" style="margin-top:6px">البطاقة الوظيفية والحدود ›</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">🧾 آخر 10 طلبات</div>
+          <button id="btn-refresh-orders" class="link-btn" type="button">تحديث ↻</button>
+        </div>
+        <div id="recent-orders-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">🕒 آخر الأنشطة</div><span class="stock-meta">اليوم</span></div>
+        <div id="log-list" class="log-list"></div>
+      </div>
+    </aside>
+
+    <!-- ===== Center stage: real 3D office ===== -->
+    <main class="stage" id="stage">
+      <div id="scene-container"></div>
+      <div id="labels-layer"></div>
+      <div class="stage-chip"><span class="d"></span>عرض أيزومتريك ثلاثي الأبعاد</div>
+      <button id="hub-chip" class="stage-chip hub-chip" type="button">🛡️ بوابة الموافقات: <span id="hub-count">0</span></button>
+      <button class="drawer-fab r" type="button" data-drawer="right"><span class="fab-dot"></span>الأنشطة والوكيل</button>
+      <button class="drawer-fab l" type="button" data-drawer="left"><span class="fab-dot" style="background:#10b981"></span>الأقسام والمخزن</button>
+      <div class="cam-dock" id="cam-dock">
+        <button class="cam-btn active" data-cam="overview" type="button"><span class="ic">🧭</span>نظرة شاملة</button>
+        <button class="cam-btn" id="btn-toggle-names" type="button"><span class="ic">🏷️</span>الأسماء</button>
+        <button class="cam-btn" id="btn-auto-rotate" type="button"><span class="ic">🔄</span>تدوير تلقائي</button>
+        <button class="cam-btn" id="btn-zoom-in" type="button"><span class="ic">➕</span>تقريب</button>
+        <button class="cam-btn" id="btn-zoom-out" type="button"><span class="ic">➖</span>تبعيد</button>
+        <button class="cam-btn" id="btn-center-cam" type="button"><span class="ic">🎯</span>توسيط</button>
+        <button class="cam-btn" id="btn-maximize" type="button"><span class="ic">⛶</span>تكبير العرض</button>
+      </div>
+    </main>
+
+    <!-- ===== Left panel: departments, team, inventory ===== -->
+    <aside id="panel-left" class="side side-left">
+      <div class="drawer-close"><span>الأقسام والمخزن</span><button type="button" data-drawer-close>×</button></div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">🏢 الأقسام الأربعة <span class="count">4</span></div></div>
+        <div id="dept-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">👥 حالة الفريق</div><span class="stock-meta"><span class="leg-dot" style="background:#10b981"></span>8 روبوتات</span></div>
+        <div class="team-row"><span><span class="leg-dot" style="background:#10b981"></span>متاح الآن</span><b id="stat-idle">8</b></div>
+        <div class="team-row"><span><span class="leg-dot" style="background:#f59e0b"></span>مشغول</span><b id="stat-working">0</b></div>
+        <div class="team-row"><span><span class="leg-dot" style="background:#ef4444"></span>مستني موافقتك</span><b id="stat-waiting">0</b></div>
+      </div>
+
+      <div class="card" id="inventory-card">
+        <div class="card-head"><div class="card-title">📦 المخزن والبحث الحي <span class="count" id="catalog-total">399 صنف</span></div></div>
+        <input id="catalog-search-input" class="input-ctrl" type="search" dir="rtl" autocomplete="off" placeholder="ابحث باسم الصنف أو الكود… (مثلاً: صابون، شامبو)" />
+        <div id="catalog-status" class="stock-meta" style="margin-bottom:6px"></div>
+        <button id="btn-daily-summary" class="btn-solid amber wide" type="button">📊 إغلاق اليوم والنواقص</button>
+        <div id="daily-summary-slot" style="margin-top:8px"></div>
+        <details id="add-item-form" class="mini-form">
+          <summary>+ إضافة صنف سايب / تعديل تكلفة</summary>
+          <select id="ai-mode" class="input-ctrl">
+            <option value="add">إضافة صنف جديد</option>
+            <option value="update_cost">تعديل تكلفة صنف موجود (بالـ SKU)</option>
+          </select>
+          <input id="ai-sku" class="input-ctrl" type="text" dir="ltr" placeholder="SKU الصنف (مطلوب للتعديل)" style="display:none" />
+          <input id="ai-name" class="input-ctrl" type="text" placeholder="اسم الصنف" />
+          <input id="ai-category" class="input-ctrl" type="text" placeholder="القسم (منظفات / تجميل / ورقيات / إكسسوارات…)" />
           <div class="form-row" style="margin-bottom:6px">
-            <button id="btn-daily-summary" class="btn-solid amber" style="flex:1" type="button">إغلاق اليوم والنواقص</button>
+            <input id="ai-cost" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="التكلفة ج" />
+            <input id="ai-price" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="سعر البيع ج" />
+            <input id="ai-stock" class="input-ctrl" type="number" inputmode="numeric" min="0" step="1" placeholder="المخزون" />
           </div>
-          <div id="daily-summary-slot"></div>
-          <details id="add-item-form" class="mini-form">
-            <summary>+ إضافة صنف سايب / تعديل تكلفة</summary>
-            <select id="ai-mode" class="input-ctrl">
-              <option value="add">إضافة صنف جديد</option>
-              <option value="update_cost">تعديل تكلفة صنف موجود (بالـ SKU)</option>
-            </select>
-            <input id="ai-sku" class="input-ctrl" type="text" dir="ltr" placeholder="SKU الصنف (مطلوب للتعديل)" style="display:none" />
-            <input id="ai-name" class="input-ctrl" type="text" placeholder="اسم الصنف" />
-            <input id="ai-category" class="input-ctrl" type="text" placeholder="القسم (منظفات / تجميل / ورقيات / إكسسوارات…)" />
-            <div class="form-row">
-              <input id="ai-cost" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="التكلفة ج" style="flex:1" />
-              <input id="ai-price" class="input-ctrl" type="number" inputmode="decimal" min="0" step="0.01" placeholder="سعر البيع ج" style="flex:1" />
-              <input id="ai-stock" class="input-ctrl" type="number" inputmode="numeric" min="0" step="1" placeholder="المخزون" style="flex:1" />
-            </div>
-            <div class="form-row">
-              <button id="btn-ai-save" class="btn-solid green" style="flex:1" type="button">حفظ في الكتالوج</button>
-            </div>
-          </details>
-          <div class="section-sub" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
-            <span>آخر 10 طلبات</span>
-            <button id="btn-refresh-orders" class="btn-solid ghost" style="padding:4px 10px;font-size:11px" type="button">تحديث</button>
-          </div>
-          <div id="recent-orders-list"></div>
-          <div id="stock-list" class="stock-list"></div>
-        </div>
-
-        <div>
-          <div class="section-sub">سجل الحركات والوصلات اللحظية</div>
-          <div id="log-list" class="log-list"></div>
-        </div>
-
-        <div class="form-row">
-          <button id="btn-view-json" class="btn-solid ghost" style="flex:1" type="button">عرض OFFICE_STATE.json</button>
-          <button id="btn-reset-demo" class="btn-solid ghost" style="flex:1" type="button">إعادة ضبط المحاكاة</button>
-        </div>
+          <button id="btn-ai-save" class="btn-solid green wide" type="button">حفظ في الكتالوج</button>
+        </details>
+        <div id="stock-list" class="stock-list"></div>
       </div>
+    </aside>
+  </div>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <div id="toast"></div>
 
-      <!-- Tab 3: n8n & Cloud Sync -->
-      <div id="pane-sync" class="tab-pane">
+  <!-- Settings / PIN Modal -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>الإعدادات والربط و الـ PIN</h2>
+        <button class="close-x" data-close="modal-settings" type="button">×</button>
+      </div>
+      <div class="modal-body">
         <div class="form-box">
           <div class="switch-row">
             <div>
               <div class="form-title">وضع التشغيل الحالي</div>
-              <div class="flow-btn-desc">بدّل بين المحاكاة الفورية والربط الحي مع n8n</div>
+              <div class="flow-btn-desc">بدّل بين الربط الحي والمحاكاة</div>
             </div>
             <button id="btn-toggle-mode" class="toggle-btn active" type="button">Live Mode</button>
           </div>
         </div>
-
         <div class="form-box">
           <div class="form-title">المحرك النشط</div>
           <select id="engine-select" class="input-ctrl">
@@ -962,7 +557,6 @@
           <input id="office-pin-input" class="input-ctrl" type="password" dir="ltr" autocomplete="off" inputmode="numeric" placeholder="اكتب الـ PIN (بيتحفظ على الموبايل ده بس)" />
           <div id="pin-status" class="flow-btn-desc">لم يتم حفظ PIN بعد — مطلوب قبل أي إرسال حي</div>
         </div>
-
         <div class="form-box">
           <div class="form-title">إعدادات الربط السحابي (HTTPS فقط)</div>
           <input id="webhook-url-input" class="input-ctrl" type="url" dir="ltr" placeholder="ORDERS_WEBHOOK_URL (الطلبات والخصومات والموافقات)" />
@@ -973,18 +567,22 @@
             <button id="btn-pull-state" class="btn-solid ghost" style="flex:1" type="button">تحديث الحالة الآن</button>
           </div>
         </div>
+        <div class="form-row">
+          <button id="btn-view-json" class="btn-solid ghost" style="flex:1" type="button">عرض OFFICE_STATE.json</button>
+          <button id="btn-reset-demo" class="btn-solid ghost" style="flex:1" type="button">إعادة ضبط المحاكاة</button>
+        </div>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- Approval Gate Modal -->
   <div id="modal-approvals" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>بوابة الموافقات (Hard Approval Gate)</h2>
+        <h2>بوابة الموافقات</h2>
         <button class="close-x" data-close="modal-approvals" type="button">×</button>
       </div>
-      <div id="approval-share-slot" style="padding:0 14px"></div>
+      <div id="approval-share-slot" style="padding:0 16px"></div>
       <div id="approvals-modal-body" class="modal-body"></div>
     </div>
   </div>
@@ -993,7 +591,7 @@
   <div id="modal-agent" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="agent-modal-title">تفاصيل الموظف</h2>
+        <h2 id="agent-modal-title">تفاصيل الروبوت</h2>
         <button class="close-x" data-close="modal-agent" type="button">×</button>
       </div>
       <div id="agent-modal-body" class="modal-body"></div>
@@ -1196,362 +794,500 @@
       }
 
       // =========================================================
-      // 2. THREE.JS 3D VIRTUAL OFFICE SCENE
+      // 2. THREE.JS ISOMETRIC 3D OFFICE — BRIGHT DAYLIGHT, 4 CUTAWAY ROOMS
       // =========================================================
       const container = document.getElementById('scene-container');
       const labelsLayer = document.getElementById('labels-layer');
 
+      // Four departments (rooms) and where each robot sits
+      const DEPTS = [
+        { id: 'admin', name: 'الإدارة والسكرتير', icon: '🎧', color: 0x0ea5e9, css: '#0ea5e9', soft: '#e0f2fe', floor: 0xdcecfb, x0: -9, x1: -0.45, z0: -7, z1: -0.45, agents: ['secretary_openclaw', 'hr_agency'] },
+        { id: 'sales', name: 'الطلبات والمبيعات', icon: '🛒', color: 0xb7834f, css: '#b7834f', soft: '#f6ead9', floor: 0xe4c39b, x0: 0.45, x1: 9, z0: -7, z1: -0.45, agents: ['ops_n8n', 'researcher_reach'] },
+        { id: 'stock', name: 'المخزن والمحاسبة', icon: '📦', color: 0x10b981, css: '#10b981', soft: '#d1fae5', floor: 0xd3f3e4, x0: -9, x1: -0.45, z0: 0.45, z1: 7, agents: ['accountant_files'] },
+        { id: 'marketing', name: 'التسويق والمحتوى', icon: '🎨', color: 0x8b5cf6, css: '#8b5cf6', soft: '#ede9fe', floor: 0xe9e2fb, x0: 0.45, x1: 9, z0: 0.45, z1: 7, agents: ['marketing_skills', 'designer_uiux', 'art_director_impeccable'] }
+      ];
+      DEPTS.forEach((d) => { d.cx = (d.x0 + d.x1) / 2; d.cz = (d.z0 + d.z1) / 2; });
+      const AGENT_POS = {
+        secretary_openclaw: [-6.9, -3.2],
+        hr_agency: [-3.6, -3.2],
+        ops_n8n: [2.2, -3.2],
+        researcher_reach: [5.6, -3.2],
+        accountant_files: [-4.4, 4.0],
+        marketing_skills: [1.9, 4.2],
+        designer_uiux: [4.4, 4.2],
+        art_director_impeccable: [6.9, 4.2]
+      };
+      Object.keys(AGENT_POS).forEach((id) => {
+        AGENT_META[id].pos = [AGENT_POS[id][0], 0, AGENT_POS[id][1]];
+        AGENT_META[id].dept = (DEPTS.find((d) => d.agents.indexOf(id) !== -1) || DEPTS[0]).id;
+      });
+
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x090d16);
-      scene.fog = new THREE.FogExp2(0x090d16, 0.032);
+      const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
 
-      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
-
-      // WebGL fallback: if the device/browser can't create a 3D context, keep every button, tab and the PIN guard working
+      // WebGL fallback: if the device/browser can't create a 3D context, keep every button, panel and the PIN guard working
       let renderer;
+      let hasWebGL = true;
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
       } catch (e) {
+        hasWebGL = false;
         const fallbackEl = document.createElement('div');
-        fallbackEl.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px;text-align:center;padding:24px;';
+        fallbackEl.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:14px;text-align:center;padding:24px;';
         fallbackEl.textContent = 'العرض ثلاثي الأبعاد غير مدعوم على المتصفح ده — كل أزرار المكتب والإرسال شغالة عادي.';
         renderer = { domElement: fallbackEl, setPixelRatio() {}, setSize() {}, render() {} };
       }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
       container.appendChild(renderer.domElement);
 
-      // Lights
-      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
-      scene.add(ambientLight);
+      function sizeRenderer() {
+        const w = Math.max(1, container.clientWidth);
+        const h = Math.max(1, container.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      sizeRenderer();
 
-      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-      dirLight.position.set(8, 14, 10);
-      scene.add(dirLight);
+      // Daylight
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe7f1, 0.78));
+      const sun = new THREE.DirectionalLight(0xfffaf0, 0.8);
+      sun.position.set(9, 18, 11);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+      sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+      sun.shadow.camera.near = 1; sun.shadow.camera.far = 50;
+      sun.shadow.bias = -0.0008;
+      sun.shadow.radius = 4;
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xe0f2fe, 0.28);
+      fill.position.set(-10, 8, 6);
+      scene.add(fill);
 
-      const rimLight = new THREE.PointLight(0x0ea5e9, 0.9, 24);
-      rimLight.position.set(-7, 5, -5);
-      scene.add(rimLight);
+      // Shared materials
+      const M = {
+        base: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
+        baseSide: new THREE.MeshStandardMaterial({ color: 0xe8eef6, roughness: 0.9 }),
+        wall: new THREE.MeshStandardMaterial({ color: 0xfbfcfe, roughness: 0.85 }),
+        wallTrim: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 }),
+        glass: new THREE.MeshStandardMaterial({ color: 0xbfe3ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.35 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0xd2a676, roughness: 0.6 }),
+        woodDark: new THREE.MeshStandardMaterial({ color: 0xa87a4c, roughness: 0.65 }),
+        whiteMatte: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }),
+        dark: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.2 }),
+        chair: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }),
+        chairDark: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.3 }),
+        pot: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 }),
+        leaf: new THREE.MeshStandardMaterial({ color: 0x3fa45b, roughness: 0.7 }),
+        leaf2: new THREE.MeshStandardMaterial({ color: 0x2f8a4a, roughness: 0.7 }),
+        robot: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.05 }),
+        robotGray: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.2 }),
+        visor: new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.15, metalness: 0.4 }),
+        eye: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+        corridor: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 })
+      };
+      function mk(geo, mat, x, y, z, cast, receive) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x || 0, y || 0, z || 0);
+        if (cast !== false) m.castShadow = true;
+        if (receive) m.receiveShadow = true;
+        return m;
+      }
 
-      const warmLight = new THREE.PointLight(0xd946ef, 0.6, 22);
-      warmLight.position.set(7, 5, -5);
-      scene.add(warmLight);
+      // Canvas textures (screens, wall dashboards, room signs)
+      function canvasTex(w, h, draw) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d');
+        draw(g, w, h);
+        const t = new THREE.CanvasTexture(c);
+        if ('encoding' in t) t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = 4;
+        return t;
+      }
+      function screenTex(accentCss, kind) {
+        return canvasTex(256, 160, (g, w, h) => {
+          const grd = g.createLinearGradient(0, 0, w, h);
+          grd.addColorStop(0, '#eff6ff'); grd.addColorStop(1, '#dbeafe');
+          g.fillStyle = grd; g.fillRect(0, 0, w, h);
+          g.fillStyle = accentCss; g.fillRect(0, 0, w, 22);
+          g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(10, 7, 50, 8);
+          if (kind === 0) {
+            for (let i = 0; i < 6; i++) { const bh = 20 + ((i * 37) % 70); g.fillStyle = i % 2 ? '#60a5fa' : accentCss; g.fillRect(18 + i * 36, h - 18 - bh, 22, bh); }
+          } else if (kind === 1) {
+            g.strokeStyle = accentCss; g.lineWidth = 5; g.beginPath();
+            for (let i = 0; i <= 8; i++) { const x = 14 + i * 28; const y = 120 - Math.sin(i * 0.9) * 28 - i * 6; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+            g.stroke();
+          } else {
+            for (let i = 0; i < 5; i++) { g.fillStyle = '#94a3b8'; g.fillRect(16, 36 + i * 22, 140 - (i * 17) % 60, 9); g.fillStyle = accentCss; g.fillRect(190, 34 + i * 22, 44, 13); }
+          }
+        });
+      }
+      function boardTex(title, accentCss) {
+        return canvasTex(512, 300, (g, w, h) => {
+          g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+          g.fillStyle = accentCss; g.fillRect(0, 0, w, 64);
+          g.fillStyle = '#ffffff'; g.font = 'bold 34px Tahoma, Arial, sans-serif'; g.textAlign = 'right'; g.direction = 'rtl';
+          g.fillText(title, w - 22, 44);
+          for (let i = 0; i < 7; i++) { const bh = 40 + ((i * 53) % 140); g.fillStyle = i % 2 ? '#93c5fd' : accentCss; g.fillRect(36 + i * 64, h - 26 - bh, 38, bh); }
+          g.strokeStyle = '#0f172a'; g.globalAlpha = 0.15; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(24, h - 24); g.lineTo(w - 24, h - 24); g.stroke(); g.globalAlpha = 1;
+        });
+      }
 
-      // Floor & Tech Grid
-      const floorGeo = new THREE.PlaneGeometry(26, 18);
-      const floorMat = new THREE.MeshStandardMaterial({
-        color: 0x0d1424,
-        roughness: 0.85,
-        metalness: 0.2
+      // Platform (white slab) + corridor
+      scene.add(mk(new THREE.BoxGeometry(19.2, 0.5, 15.2), M.baseSide, 0, -0.27, 0, false, true));
+      const top = mk(new THREE.BoxGeometry(19, 0.06, 15), M.base, 0, 0, 0, false, true);
+      scene.add(top);
+      const corridorX = mk(new THREE.BoxGeometry(0.9, 0.065, 15), M.corridor, 0, 0.002, 0, false, true);
+      const corridorZ = mk(new THREE.BoxGeometry(19, 0.065, 0.9), M.corridor, 0, 0.002, 0, false, true);
+      scene.add(corridorX, corridorZ);
+
+      // Rooms: floors, cutaway walls, wall dashboards
+      DEPTS.forEach((d) => {
+        const w = d.x1 - d.x0, dz = d.z1 - d.z0;
+        const floorMat = new THREE.MeshStandardMaterial({ color: d.floor, roughness: d.id === 'sales' ? 0.55 : 0.85 });
+        scene.add(mk(new THREE.BoxGeometry(w, 0.08, dz), floorMat, d.cx, 0.04, d.cz, false, true));
+        // Rug
+        const rug = mk(new THREE.BoxGeometry(w * 0.55, 0.012, dz * 0.45), new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.95, transparent: true, opacity: 0.18 }), d.cx, 0.087, d.cz + 0.4, false, true);
+        scene.add(rug);
+        // Low curb on corridor sides (cutaway feel)
+        const curbMat = M.wallTrim;
+        if (d.z1 < 0) scene.add(mk(new THREE.BoxGeometry(w, 0.28, 0.1), curbMat, d.cx, 0.14, d.z1 - 0.05));
+        if (d.z0 > 0) scene.add(mk(new THREE.BoxGeometry(w, 0.28, 0.1), curbMat, d.cx, 0.14, d.z0 + 0.05));
+        if (d.x1 < 0) scene.add(mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x1 - 0.05, 0.14, d.cz - dz * 0.3), mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x1 - 0.05, 0.14, d.cz + dz * 0.3));
+        if (d.x0 > 0) scene.add(mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x0 + 0.05, 0.14, d.cz - dz * 0.3), mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x0 + 0.05, 0.14, d.cz + dz * 0.3));
       });
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
 
-      const grid = new THREE.GridHelper(24, 24, 0x1e3a5f, 0x162238);
-      grid.position.y = 0.01;
-      scene.add(grid);
+      // Tall back walls (north z=-7.5 and west x=-9.5) — front walls are cut away
+      scene.add(mk(new THREE.BoxGeometry(19, 2.4, 0.22), M.wall, 0, 1.2, -7.4, true, true));
+      scene.add(mk(new THREE.BoxGeometry(0.22, 2.4, 15), M.wall, -9.4, 1.2, 0, true, true));
+      scene.add(mk(new THREE.BoxGeometry(19, 0.08, 0.26), M.wallTrim, 0, 2.44, -7.4, false));
+      scene.add(mk(new THREE.BoxGeometry(0.26, 0.08, 15), M.wallTrim, -9.4, 2.44, 0, false));
+      // Glass partition between admin and sales (back)
+      scene.add(mk(new THREE.BoxGeometry(0.06, 1.5, 4.5), M.glass, 0, 0.8, -4.9, false));
+      scene.add(mk(new THREE.BoxGeometry(0.1, 1.55, 0.1), M.wallTrim, 0, 0.8, -2.65, false));
 
-      // Central CEO Approval Hub Pedestal
+      // Wall dashboards & room signs
+      function wallBoard(title, css, x, y, z, rotY, w, h) {
+        const mat = new THREE.MeshBasicMaterial({ map: boardTex(title, css) });
+        const frame = mk(new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.05), M.dark, x, y, z, false);
+        frame.rotation.y = rotY;
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+        pl.position.set(x + Math.sin(rotY) * 0.03, y, z + Math.cos(rotY) * 0.03);
+        pl.rotation.y = rotY;
+        scene.add(frame, pl);
+      }
+      wallBoard('الإدارة والسكرتير', '#0ea5e9', -4.8, 1.45, -7.27, 0, 2.6, 1.5);
+      wallBoard('الطلبات والمبيعات', '#b7834f', 4.8, 1.45, -7.27, 0, 2.6, 1.5);
+      wallBoard('المخزن والمحاسبة', '#10b981', -9.27, 1.45, 1.9, Math.PI / 2, 2.2, 1.3);
+      wallBoard('لوحة القيادة', '#2563eb', -9.27, 1.45, -3.8, Math.PI / 2, 2.2, 1.3);
+
+      // Decorations
+      function plant(x, z, s) {
+        s = s || 1;
+        const g = new THREE.Group();
+        g.add(mk(new THREE.CylinderGeometry(0.17 * s, 0.13 * s, 0.32 * s, 14), M.pot, 0, 0.16 * s, 0));
+        g.add(mk(new THREE.SphereGeometry(0.24 * s, 12, 10), M.leaf, 0, 0.5 * s, 0));
+        g.add(mk(new THREE.SphereGeometry(0.18 * s, 12, 10), M.leaf2, 0.12 * s, 0.68 * s, 0.05 * s));
+        g.add(mk(new THREE.SphereGeometry(0.16 * s, 12, 10), M.leaf, -0.1 * s, 0.7 * s, -0.06 * s));
+        g.position.set(x, 0.08, z);
+        scene.add(g);
+      }
+      [[-8.6, -6.8, 1.3], [8.6, -6.8, 1.3], [-8.6, 6.6, 1.1], [8.6, 6.6, 1.1], [-0.8, -6.8, 1], [0.8, 6.6, 1], [-8.6, -0.9, 0.9], [8.6, -0.9, 0.9]].forEach((p) => plant(p[0], p[1], p[2]));
+
+      // Shelves with products (stock room)
+      const productColors = [0x38bdf8, 0x10b981, 0xf59e0b, 0xf472b6, 0xa78bfa, 0xffffff];
+      [0, 1].forEach((sx, si) => {
+        const sg = new THREE.Group();
+        sg.add(mk(new THREE.BoxGeometry(1.5, 1.9, 0.45), M.whiteMatte, 0, 0.95, 0));
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 5; c++) {
+            const pc = productColors[(r * 5 + c + si) % productColors.length];
+            const b = mk(new THREE.BoxGeometry(0.2, 0.28, 0.22), new THREE.MeshStandardMaterial({ color: pc, roughness: 0.5 }), -0.56 + c * 0.28, 0.32 + r * 0.44, 0.1, false);
+            sg.add(b);
+          }
+        }
+        sg.position.set(-8.9, 0.08, 4.0 + si * 1.65);
+        sg.rotation.y = Math.PI / 2;
+        scene.add(sg);
+      });
+      // Boxes stack
+      [[-2.0, 6.2], [-1.6, 6.3], [-1.8, 5.9]].forEach((b, i) => scene.add(mk(new THREE.BoxGeometry(0.5, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: 0xd6a66f, roughness: 0.8 }), b[0], 0.28 + (i === 2 ? 0.4 : 0), b[1])));
+      // Lounge sofa (admin)
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 });
+      scene.add(mk(new THREE.BoxGeometry(2.0, 0.38, 0.75), sofaMat, -6.6, 0.29, -6.6), mk(new THREE.BoxGeometry(2.0, 0.6, 0.2), sofaMat, -6.6, 0.55, -6.95));
+      // Reception counter (sales)
+      scene.add(mk(new THREE.BoxGeometry(2.4, 0.8, 0.6), M.whiteMatte, 7.2, 0.48, -6.3));
+      // Content studio ring light + bean bag (marketing)
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 10, 32), new THREE.MeshBasicMaterial({ color: 0xfff7d6 }));
+      ring.position.set(8.2, 1.6, 6.2); ring.rotation.y = -Math.PI / 4; scene.add(ring);
+      scene.add(mk(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), M.dark, 8.2, 0.83, 6.2));
+      scene.add(mk(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.8 }), 6.0, 0.35, 6.3));
+
+      // Central approval hub (CEO gate)
       const hubGroup = new THREE.Group();
-      const hubBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.05, 1.2, 0.16, 32),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 })
-      );
-      hubBase.position.y = 0.08;
-      hubGroup.add(hubBase);
-
-      const hubRingMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, side: THREE.DoubleSide });
-      const hubRing = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.32, 36), hubRingMat);
-      hubRing.rotation.x = -Math.PI / 2;
-      hubRing.position.y = 0.02;
+      hubGroup.add(mk(new THREE.CylinderGeometry(0.62, 0.7, 0.14, 32), M.whiteMatte, 0, 0.1, 0));
+      const hubRingMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+      const hubRing = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.84, 40), hubRingMat);
+      hubRing.rotation.x = -Math.PI / 2; hubRing.position.y = 0.075;
       hubGroup.add(hubRing);
-
-      const hubCoreMat = new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.5,
-        roughness: 0.2
-      });
-      const hubCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), hubCoreMat);
-      hubCore.position.y = 0.72;
+      const hubCoreMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0ea5e9, emissiveIntensity: 0.45, roughness: 0.2 });
+      const hubCore = mk(new THREE.OctahedronGeometry(0.26, 0), hubCoreMat, 0, 0.7, 0);
       hubGroup.add(hubCore);
       scene.add(hubGroup);
 
-      // Build 8 Agent Workstations
+      // =========================================================
+      // 8 cute white robots at wooden desks
+      // =========================================================
       const deskMeshes = {};
       const clickableObjects = [];
       const labelElements = {};
+      const STATUS_COLORS = { IDLE: 0x10b981, WORKING: 0xf59e0b, WAITING_APPROVAL: 0xef4444 };
+      const STATUS_AR = { IDLE: 'متاح', WORKING: 'شغال الآن', WAITING_APPROVAL: 'مستني موافقتك' };
 
-      const STATUS_COLORS = {
-        IDLE: 0x64748b,
-        WORKING: 0x10b981,
-        WAITING_APPROVAL: 0xf59e0b
-      };
-
-      const STATUS_AR = {
-        IDLE: 'فاضي',
-        WORKING: 'شغال الآن',
-        WAITING_APPROVAL: 'مستني موافقتك'
-      };
-
-      Object.keys(AGENT_META).forEach((agentId) => {
+      Object.keys(AGENT_META).forEach((agentId, idx) => {
         const meta = AGENT_META[agentId];
+        const dept = DEPTS.find((d) => d.id === meta.dept);
         const group = new THREE.Group();
-        group.position.set(meta.pos[0], meta.pos[1], meta.pos[2]);
+        group.position.set(meta.pos[0], 0.08, meta.pos[2]);
+        const tag = (o) => { o.userData.agentId = agentId; clickableObjects.push(o); return o; };
 
-        // Status Floor Ring
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: STATUS_COLORS.IDLE,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.85
-        });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.02, 32), ringMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.02;
+        // Glowing ring under the chair (bright when active)
+        const ringMat = new THREE.MeshBasicMaterial({ color: STATUS_COLORS.IDLE, side: THREE.DoubleSide, transparent: true, opacity: 0.18 });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.62, 36), ringMat);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(-0.35, 0.012, 0);
         group.add(ring);
 
-        // Pad
-        const pad = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.84, 0.9, 0.08, 28),
-          new THREE.MeshStandardMaterial({ color: 0x141d31, roughness: 0.6, metalness: 0.3 })
-        );
-        pad.position.y = 0.04;
-        pad.userData.agentId = agentId;
-        group.add(pad);
-        clickableObjects.push(pad);
+        // Desk (robot faces +x)
+        group.add(tag(mk(new THREE.BoxGeometry(0.8, 0.07, 1.5), M.wood, 0.5, 0.72, 0, true, true)));
+        group.add(mk(new THREE.BoxGeometry(0.06, 0.7, 1.4), M.whiteMatte, 0.85, 0.36, 0));
+        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.whiteMatte, 0.5, 0.36, -0.7));
+        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.whiteMatte, 0.5, 0.36, 0.7));
+        // Monitor with glowing screen facing the robot
+        const screenMat = new THREE.MeshBasicMaterial({ map: screenTex(dept.css, idx % 3) });
+        const mon = new THREE.Group();
+        mon.add(mk(new THREE.BoxGeometry(0.05, 0.44, 0.7), M.dark, 0, 0, 0));
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.4), screenMat);
+        scr.rotation.y = -Math.PI / 2; scr.position.x = -0.028;
+        mon.add(tag(scr));
+        mon.add(mk(new THREE.BoxGeometry(0.04, 0.18, 0.04), M.dark, 0.02, -0.3, 0));
+        mon.add(mk(new THREE.BoxGeometry(0.18, 0.02, 0.22), M.dark, 0.02, -0.39, 0));
+        mon.position.set(0.68, 1.15, -0.25);
+        group.add(mon);
+        // Keyboard + mug
+        group.add(mk(new THREE.BoxGeometry(0.2, 0.02, 0.5), M.dark, 0.3, 0.77, -0.2, false));
+        group.add(mk(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 10), M.whiteMatte, 0.45, 0.81, 0.45));
+        // Small desk plant
+        const dp = new THREE.Group();
+        dp.add(mk(new THREE.CylinderGeometry(0.07, 0.06, 0.12, 10), M.pot, 0, 0.06, 0));
+        dp.add(mk(new THREE.SphereGeometry(0.11, 10, 8), M.leaf, 0, 0.19, 0));
+        dp.position.set(0.62, 0.76, 0.55);
+        group.add(dp);
 
-        // Desk
-        const deskTop = new THREE.Mesh(
-          new THREE.BoxGeometry(1.18, 0.08, 0.56),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 })
-        );
-        deskTop.position.set(0, 0.56, 0.14);
-        deskTop.userData.agentId = agentId;
-        group.add(deskTop);
-        clickableObjects.push(deskTop);
+        // Office chair
+        const chair = new THREE.Group();
+        chair.add(mk(new THREE.BoxGeometry(0.55, 0.09, 0.55), M.chair, 0, 0.48, 0));
+        chair.add(mk(new THREE.BoxGeometry(0.08, 0.6, 0.52), M.chair, -0.3, 0.82, 0));
+        chair.add(mk(new THREE.CylinderGeometry(0.035, 0.035, 0.38, 8), M.chairDark, 0, 0.26, 0));
+        chair.add(mk(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 5), M.chairDark, 0, 0.05, 0));
+        chair.position.set(-0.35, 0, 0);
+        group.add(chair);
 
-        // Desk Legs
-        const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5 });
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.44), legMat);
-        legL.position.set(-0.52, 0.28, 0.14);
-        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.44), legMat);
-        legR.position.set(0.52, 0.28, 0.14);
-        group.add(legL, legR);
-
-        // Laptop / Monitor
-        const screenMat = new THREE.MeshStandardMaterial({
-          color: meta.accent,
-          emissive: meta.accent,
-          emissiveIntensity: 0.35,
-          roughness: 0.2
-        });
-        const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.04), screenMat);
-        monitor.position.set(0, 0.76, 0.2);
-        monitor.userData.agentId = agentId;
-        group.add(monitor);
-        clickableObjects.push(monitor);
-
-        // Stylized Robot Agent Avatar
+        // Robot (white, round glossy head, dark face screen, cyan eyes, headphones, antenna)
         const robot = new THREE.Group();
-        robot.position.set(0, 0.08, -0.26);
-
-        const body = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.24, 0.28, 0.52, 20),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 })
-        );
-        body.position.y = 0.36;
-        body.userData.agentId = agentId;
+        robot.position.set(-0.3, 0.52, 0);
+        robot.rotation.y = Math.PI / 2; // face +x (toward the desk)
+        const body = tag(mk(new THREE.CylinderGeometry(0.22, 0.27, 0.46, 20), M.robot, 0, 0.26, 0));
         robot.add(body);
-        clickableObjects.push(body);
-
-        const head = new THREE.Mesh(
-          new THREE.BoxGeometry(0.44, 0.34, 0.34),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.2, roughness: 0.3 })
-        );
-        head.position.y = 0.84;
-        head.userData.agentId = agentId;
-        robot.add(head);
-        clickableObjects.push(head);
-
-        const visor = new THREE.Mesh(
-          new THREE.BoxGeometry(0.36, 0.18, 0.05),
-          new THREE.MeshBasicMaterial({ color: 0x090d16 })
-        );
-        visor.position.set(0, 0.84, 0.16);
-        robot.add(visor);
-
-        const eyeMat = new THREE.MeshBasicMaterial({ color: STATUS_COLORS.IDLE });
-        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), eyeMat);
-        eyeL.position.set(-0.08, 0.85, 0.18);
-        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), eyeMat);
-        eyeR.position.set(0.08, 0.85, 0.18);
-        robot.add(eyeL, eyeR);
-
-        // Beacon antenna
-        const beaconMat = new THREE.MeshStandardMaterial({
-          color: STATUS_COLORS.IDLE,
-          emissive: STATUS_COLORS.IDLE,
-          emissiveIntensity: 0.7
+        robot.add(mk(new THREE.SphereGeometry(0.27, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.robot, 0, 0.04, 0));
+        robot.add(mk(new THREE.CylinderGeometry(0.1, 0.12, 0.08, 14), M.robotGray, 0, 0.53, 0));
+        const headG = new THREE.Group();
+        headG.position.y = 0.82;
+        headG.add(tag(mk(new THREE.SphereGeometry(0.3, 24, 18), M.robot, 0, 0, 0)));
+        const visor = mk(new THREE.SphereGeometry(0.22, 20, 14), M.visor, 0, -0.01, 0.16, false);
+        visor.scale.set(1.05, 0.72, 0.6);
+        headG.add(visor);
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), M.eye);
+        const eyeR = eyeL.clone();
+        eyeL.position.set(-0.075, 0.0, 0.29); eyeR.position.set(0.075, 0.0, 0.29);
+        headG.add(eyeL, eyeR);
+        // Headphones / side antennas
+        [-1, 1].forEach((sgn) => {
+          const ear = mk(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 16), M.robotGray, sgn * 0.3, 0, 0);
+          ear.rotation.z = Math.PI / 2;
+          headG.add(ear);
+          const earGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.075, 14), new THREE.MeshBasicMaterial({ color: dept.color }));
+          earGlow.rotation.z = Math.PI / 2; earGlow.position.set(sgn * 0.305, 0, 0);
+          headG.add(earGlow);
         });
-        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), beaconMat);
-        beacon.position.y = 1.12;
-        robot.add(beacon);
-
+        headG.add(mk(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), M.robotGray, 0, 0.36, 0));
+        const beaconMat = new THREE.MeshStandardMaterial({ color: STATUS_COLORS.IDLE, emissive: STATUS_COLORS.IDLE, emissiveIntensity: 0.8 });
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), beaconMat);
+        beacon.position.y = 0.46;
+        headG.add(beacon);
+        robot.add(headG);
+        // Arms reaching the keyboard
+        const arms = [];
+        [-1, 1].forEach((sgn) => {
+          const arm = new THREE.Group();
+          arm.position.set(sgn * 0.27, 0.38, 0.02);
+          const a = mk(new THREE.CylinderGeometry(0.055, 0.05, 0.34, 10), M.robot, 0, -0.04, 0.14);
+          a.rotation.x = Math.PI / 2.4;
+          arm.add(a);
+          arm.add(mk(new THREE.SphereGeometry(0.06, 10, 8), M.robotGray, 0, -0.1, 0.3));
+          robot.add(arm);
+          arms.push(arm);
+        });
         group.add(robot);
         scene.add(group);
 
-        deskMeshes[agentId] = { group, ring, ringMat, eyeMat, beacon, beaconMat, screenMat, robot };
+        deskMeshes[agentId] = { group, ring, ringMat, beacon, beaconMat, robot, headG, eyeL, eyeR, arms, body, blinkAt: 1500 + Math.random() * 3000 };
 
-        // Create crisp projected HTML label
+        // Projected HTML label: name + live status + speech bubble
         const lbl = document.createElement('div');
         lbl.className = 'agent-label status-IDLE';
-        lbl.innerHTML = '<span class="status-dot"></span><div><div class="agent-label-name">' + meta.name + '</div><div class="agent-label-state">فاضي</div></div>';
-        lbl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openAgentModal(agentId);
-        });
+        lbl.innerHTML = '<div class="speech"></div><div class="agent-tag"><span class="status-dot"></span><span class="agent-label-name">' + meta.name + '</span><span class="agent-label-state">متاح</span></div>';
+        lbl.addEventListener('click', (e) => { e.stopPropagation(); selectAgent(agentId, { focus: true, openDrawer: true }); });
         labelsLayer.appendChild(lbl);
         labelElements[agentId] = lbl;
       });
 
-      // =========================================================
-      // 3. ANIMATED HANDOFF LINES (3D BEZIER + TRAVELING PULSES)
-      // =========================================================
-      const activeHandoffs = [];
-
-      function spawnHandoffLine(fromId, toId, colorHex, durationMs) {
-        const fromPos = fromId === 'hub'
-          ? new THREE.Vector3(0, 0.75, 0)
-          : new THREE.Vector3(AGENT_META[fromId].pos[0], 0.95, AGENT_META[fromId].pos[2]);
-        const toPos = toId === 'hub'
-          ? new THREE.Vector3(0, 0.75, 0)
-          : new THREE.Vector3(AGENT_META[toId].pos[0], 0.95, AGENT_META[toId].pos[2]);
-
-        const mid = fromPos.clone().add(toPos).multiplyScalar(0.5);
-        mid.y += 1.65;
-
-        const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
-        const points = curve.getPoints(32);
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
-        const lineMat = new THREE.LineBasicMaterial({
-          color: colorHex || 0x10b981,
-          transparent: true,
-          opacity: 0.9
-        });
-        const line = new THREE.Line(lineGeo, lineMat);
-        scene.add(line);
-
-        const pulse = new THREE.Mesh(
-          new THREE.SphereGeometry(0.13, 14, 14),
-          new THREE.MeshBasicMaterial({ color: colorHex || 0x10b981 })
-        );
-        scene.add(pulse);
-
-        activeHandoffs.push({
-          curve,
-          line,
-          lineGeo,
-          lineMat,
-          pulse,
-          startTime: performance.now(),
-          duration: durationMs || 2400
-        });
+      function showBubble(agentId, text, ms) {
+        const lbl = labelElements[agentId];
+        if (!lbl || !text) return;
+        const sp = lbl.querySelector('.speech');
+        const t = String(text);
+        sp.textContent = t.length > 70 ? t.slice(0, 68) + '…' : t;
+        sp.classList.add('show');
+        clearTimeout(sp._t);
+        sp._t = setTimeout(() => sp.classList.remove('show'), ms || 4200);
       }
 
       // =========================================================
-      // 4. SMOOTH MOBILE TOUCH ORBIT CAMERA
+      // 3. ANIMATED HANDOFF LIGHT LINES (3D BEZIER + TRAVELING PULSES)
       // =========================================================
-      const camTarget = new THREE.Vector3(0, 0.4, 0.3);
-      const camDesiredTarget = new THREE.Vector3(0, 0.4, 0.3);
-      let spherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
-      let desiredSpherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
+      const activeHandoffs = [];
+      function spawnHandoffLine(fromId, toId, colorHex, durationMs) {
+        const p = (id) => id === 'hub' ? new THREE.Vector3(0, 0.9, 0) : new THREE.Vector3(AGENT_META[id].pos[0] - 0.3, 1.7, AGENT_META[id].pos[2]);
+        const fromPos = p(fromId), toPos = p(toId);
+        const mid = fromPos.clone().add(toPos).multiplyScalar(0.5);
+        mid.y += 2.6;
+        const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(40));
+        const lineMat = new THREE.LineBasicMaterial({ color: colorHex || 0x10b981, transparent: true, opacity: 0.95 });
+        const line = new THREE.Line(lineGeo, lineMat);
+        scene.add(line);
+        const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), new THREE.MeshBasicMaterial({ color: colorHex || 0x10b981 }));
+        scene.add(pulse);
+        activeHandoffs.push({ curve, line, lineGeo, lineMat, pulse, startTime: performance.now(), duration: durationMs || 2400 });
+      }
+
+      // =========================================================
+      // 4. TOUCH CAMERA: ROTATE / PINCH ZOOM / TWO-FINGER PAN / TAP ROBOT
+      // =========================================================
+      const HOME_VIEW = { radius: 30, theta: Math.PI / 4, phi: 0.9 };
+      const camTarget = new THREE.Vector3(0, 0, 0);
+      const camDesiredTarget = new THREE.Vector3(0, 0, 0);
+      let spherical = { radius: 34, theta: Math.PI / 4 + 0.3, phi: 0.9 };
+      let desiredSpherical = Object.assign({}, HOME_VIEW);
+      let autoRotate = false;
+      const R_MIN = 7, R_MAX = 48;
 
       function applyCameraPreset(preset) {
         if (preset === 'overview') {
-          desiredSpherical = { radius: 13.5, theta: 0.0, phi: 0.98 };
-          camDesiredTarget.set(0, 0.4, 0.3);
-        } else if (preset === 'orders') {
-          desiredSpherical = { radius: 9.2, theta: 0.08, phi: 1.05 };
-          camDesiredTarget.set(0, 0.5, 2.2);
-        } else if (preset === 'market') {
-          desiredSpherical = { radius: 9.2, theta: -0.08, phi: 1.05 };
-          camDesiredTarget.set(0, 0.5, -2.2);
-        } else if (preset === 'top') {
-          desiredSpherical = { radius: 14.5, theta: 0.0, phi: 0.25 };
+          desiredSpherical = Object.assign({}, HOME_VIEW);
           camDesiredTarget.set(0, 0, 0);
         }
       }
+      function focusRoom(deptId) {
+        const d = DEPTS.find((x) => x.id === deptId);
+        if (!d) return;
+        camDesiredTarget.set(d.cx, 0.4, d.cz);
+        desiredSpherical.radius = 17;
+        desiredSpherical.phi = Math.min(desiredSpherical.phi, 0.95);
+      }
+      function focusAgent(agentId) {
+        const p = AGENT_META[agentId].pos;
+        camDesiredTarget.set(p[0], 0.8, p[2]);
+        desiredSpherical.radius = 10;
+      }
+      function zoomBy(f) { desiredSpherical.radius = Math.max(R_MIN, Math.min(R_MAX, desiredSpherical.radius * f)); }
+      function panBy(dxPx, dyPx) {
+        const k = desiredSpherical.radius * 0.0016;
+        const th = spherical.theta;
+        camDesiredTarget.x += (-Math.cos(th) * dxPx - Math.sin(th) * dyPx) * k;
+        camDesiredTarget.z += (Math.sin(th) * dxPx - Math.cos(th) * dyPx) * k;
+        camDesiredTarget.x = Math.max(-11, Math.min(11, camDesiredTarget.x));
+        camDesiredTarget.z = Math.max(-9, Math.min(9, camDesiredTarget.z));
+      }
 
-      let isDragging = false;
-      let dragMoved = false;
+      let isDragging = false, dragMoved = false, panMode = false;
       let prevX = 0, prevY = 0;
-      let pinchStartDist = 0;
-      let pinchStartRadius = 13.5;
-
+      let pinchStartDist = 0, pinchStartRadius = HOME_VIEW.radius, pinchMid = null;
       const domEl = renderer.domElement;
 
       domEl.addEventListener('pointerdown', (e) => {
-        isDragging = true;
-        dragMoved = false;
-        prevX = e.clientX;
-        prevY = e.clientY;
+        if (e.pointerType === 'touch' && !e.isPrimary) return;
+        isDragging = true; dragMoved = false;
+        panMode = e.button === 2 || e.shiftKey;
+        prevX = e.clientX; prevY = e.clientY;
       });
-
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
       domEl.addEventListener('pointermove', (e) => {
-        if (!isDragging) return;
-        const dx = e.clientX - prevX;
-        const dy = e.clientY - prevY;
+        if (!isDragging || (e.pointerType === 'touch' && !e.isPrimary)) return;
+        const dx = e.clientX - prevX, dy = e.clientY - prevY;
         if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
-        desiredSpherical.theta -= dx * 0.007;
-        desiredSpherical.phi = Math.max(0.22, Math.min(1.38, desiredSpherical.phi - dy * 0.006));
-        prevX = e.clientX;
-        prevY = e.clientY;
-      });
-
-      domEl.addEventListener('pointerup', (e) => {
-        if (!dragMoved) {
-          handleCanvasTap(e.clientX, e.clientY);
+        if (panMode) panBy(dx, dy);
+        else {
+          desiredSpherical.theta -= dx * 0.007;
+          desiredSpherical.phi = Math.max(0.3, Math.min(1.35, desiredSpherical.phi - dy * 0.006));
         }
+        prevX = e.clientX; prevY = e.clientY;
+      });
+      domEl.addEventListener('pointerup', (e) => {
+        if (isDragging && !dragMoved) handleCanvasTap(e.clientX, e.clientY);
         isDragging = false;
       });
-
-      domEl.addEventListener('wheel', (e) => {
-        desiredSpherical.radius = Math.max(6.5, Math.min(20, desiredSpherical.radius + e.deltaY * 0.008));
-      }, { passive: true });
-
+      domEl.addEventListener('pointercancel', () => { isDragging = false; });
+      domEl.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.08 : 0.93); }, { passive: false });
       domEl.addEventListener('touchstart', (e) => {
         if (e.touches.length === 2) {
           isDragging = false;
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          pinchStartDist = Math.hypot(dx, dy);
+          const a = e.touches[0], b = e.touches[1];
+          pinchStartDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
           pinchStartRadius = desiredSpherical.radius;
+          pinchMid = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
         }
       }, { passive: true });
-
       domEl.addEventListener('touchmove', (e) => {
         if (e.touches.length === 2 && pinchStartDist > 0) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
-          const scale = pinchStartDist / Math.max(dist, 1);
-          desiredSpherical.radius = Math.max(6.5, Math.min(20, pinchStartRadius * scale));
+          const a = e.touches[0], b = e.touches[1];
+          const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+          desiredSpherical.radius = Math.max(R_MIN, Math.min(R_MAX, pinchStartRadius * (pinchStartDist / Math.max(dist, 1))));
+          const mid = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+          if (pinchMid) panBy(mid.x - pinchMid.x, mid.y - pinchMid.y);
+          pinchMid = mid;
         }
       }, { passive: true });
+      domEl.addEventListener('touchend', (e) => { if (e.touches.length < 2) { pinchStartDist = 0; pinchMid = null; } }, { passive: true });
 
-      // Raycasting on Tap
       const raycaster = new THREE.Raycaster();
       const pointerVec = new THREE.Vector2();
-
       function handleCanvasTap(clientX, clientY) {
-        pointerVec.x = (clientX / window.innerWidth) * 2 - 1;
-        pointerVec.y = -(clientY / window.innerHeight) * 2 + 1;
+        if (!hasWebGL) return;
+        const r = domEl.getBoundingClientRect();
+        pointerVec.x = ((clientX - r.left) / r.width) * 2 - 1;
+        pointerVec.y = -((clientY - r.top) / r.height) * 2 + 1;
         raycaster.setFromCamera(pointerVec, camera);
         const hits = raycaster.intersectObjects(clickableObjects, false);
         if (hits.length > 0 && hits[0].object.userData.agentId) {
-          openAgentModal(hits[0].object.userData.agentId);
+          selectAgent(hits[0].object.userData.agentId, { focus: true, openDrawer: true });
         }
       }
 
@@ -1583,6 +1319,82 @@
         }
         saveState();
         syncVisuals();
+        if (task && status !== 'IDLE') showBubble(agentId, task);
+      }
+
+      // ---- Selected robot card / departments / KPIs ----
+      let selectedAgent = 'secretary_openclaw';
+      function selectAgent(agentId, opts) {
+        if (!AGENT_META[agentId]) return;
+        opts = opts || {};
+        selectedAgent = agentId;
+        const sel = document.getElementById('custom-agent-select');
+        if (sel) sel.value = agentId;
+        renderSelectedRobot();
+        if (opts.focus) focusAgent(agentId);
+        if (opts.openDrawer && isDrawerLayout()) openDrawer('right');
+      }
+      function renderSelectedRobot() {
+        const id = selectedAgent;
+        const meta = AGENT_META[id];
+        const reg = officeState.agents_registry[id] || { status: 'IDLE' };
+        const st = reg.status || 'IDLE';
+        const dept = DEPTS.find((d) => d.id === meta.dept);
+        document.getElementById('robot-name').textContent = meta.name;
+        document.getElementById('robot-role').textContent = (dept ? dept.name + ' • ' : '') + meta.eng;
+        const pill = document.getElementById('robot-status');
+        pill.textContent = STATUS_AR[st] || st;
+        pill.className = 'st-pill ' + (st === 'IDLE' ? 'ok' : (st === 'WORKING' ? 'wait' : 'bad'));
+        document.getElementById('robot-avatar').className = 'robot-avatar st-' + st;
+        document.getElementById('robot-task').textContent = reg.current_task ? ('المهمة الحالية: ' + reg.current_task) : 'لا توجد مهمة نشطة حالياً';
+        Object.keys(labelElements).forEach((k) => labelElements[k].classList.toggle('selected', k === id));
+      }
+      function renderDepts() {
+        const box = document.getElementById('dept-list');
+        if (!box) return;
+        box.innerHTML = DEPTS.map((d) => {
+          const n = d.agents.length;
+          const busy = d.agents.filter((a) => officeState.agents_registry[a] && officeState.agents_registry[a].status !== 'IDLE').length;
+          const pct = Math.round((n - busy) / n * 100);
+          return '<button class="dept" type="button" data-dept="' + d.id + '">' +
+            '<span class="dept-ic" style="background:' + d.soft + ';color:' + d.css + '">' + d.icon + '</span>' +
+            '<span class="dept-info"><span class="dept-name">' + d.name + '</span>' +
+            '<span class="dept-meta" style="display:block">' + n + ' روبوت • ' + (busy ? busy + ' شغال الآن' : 'الكل متاح') + '</span>' +
+            '<span class="dept-bar"><span style="width:' + pct + '%;background:' + d.css + '"></span></span></span>' +
+            '<span class="stock-meta">' + pct + '%</span>' +
+          '</button>';
+        }).join('');
+        box.querySelectorAll('.dept').forEach((b) => b.addEventListener('click', () => {
+          focusRoom(b.dataset.dept);
+          box.querySelectorAll('.dept').forEach((x) => x.classList.toggle('active', x === b));
+          if (isDrawerLayout()) closeDrawers();
+        }));
+      }
+      function setApprovalBadge(count) {
+        document.getElementById('approval-count').textContent = String(count);
+        document.getElementById('btn-approvals').classList.toggle('has-alerts', count > 0);
+        const hc = document.getElementById('hub-count');
+        if (hc) hc.textContent = String(count);
+        const chip = document.getElementById('hub-chip');
+        if (chip) chip.classList.toggle('alert', count > 0);
+        const c = count > 0 ? 0xf59e0b : 0x0ea5e9;
+        hubRingMat.color.setHex(c); hubCoreMat.color.setHex(c); hubCoreMat.emissive.setHex(c);
+      }
+      function applyKpis(d) {
+        if (!d) return;
+        const sales = pickField(d, ['total_sales', 'sales', 'revenue', 'total_revenue', 'gross_sales']);
+        const ordersN = pickField(d, ['orders_count', 'today_orders', 'orders_today', 'orders', 'total_orders']);
+        const profit = pickField(d, ['net_profit', 'profit', 'Net_Profit_EGP']);
+        if (sales !== '') document.getElementById('kpi-sales').innerHTML = numTxt(sales) + ' <small>ج</small>';
+        if (ordersN !== '' && typeof ordersN !== 'object') document.getElementById('kpi-orders').textContent = numTxt(ordersN);
+        if (profit !== '') document.getElementById('kpi-profit').innerHTML = numTxt(profit) + ' <small>ج</small>';
+      }
+      async function refreshKpis() {
+        if (!getPin() || syncConfig.mode !== 'live' || (syncConfig.engine || 'apps_script_permanent') !== 'apps_script_permanent') return;
+        let today = '';
+        try { today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); } catch (e) { today = new Date().toISOString().slice(0, 10); }
+        const data = await callEngine('daily_summary', { date: today, low_stock_threshold: 5 }, { silent: true });
+        if (data && !engineError(data)) applyKpis(data.summary || data.data || data);
       }
 
       function syncVisuals() {
@@ -1597,7 +1409,7 @@
           const color = STATUS_COLORS[st] || STATUS_COLORS.IDLE;
           const mesh = deskMeshes[id];
           mesh.ringMat.color.setHex(color);
-          mesh.eyeMat.color.setHex(color);
+          mesh.ringMat.opacity = st === 'IDLE' ? 0.18 : 0.9;
           mesh.beaconMat.color.setHex(color);
           mesh.beaconMat.emissive.setHex(color);
 
@@ -1611,21 +1423,12 @@
         document.getElementById('stat-waiting').textContent = String(cWait);
         document.getElementById('stat-idle').textContent = String(cIdle);
 
+        document.getElementById('kpi-robots').textContent = cIdle + ' / 8';
         const pendingApprovals = officeState.approval_queue.filter((a) => a.status === 'PENDING');
         const shownPending = liveApprovalsActive ? liveApprovals.length : pendingApprovals.length;
-        document.getElementById('approval-count').textContent = String(shownPending);
-        const btnApp = document.getElementById('btn-approvals');
-        if (shownPending > 0) {
-          btnApp.classList.add('has-alerts');
-          hubRingMat.color.setHex(0xf59e0b);
-          hubCoreMat.color.setHex(0xf59e0b);
-          hubCoreMat.emissive.setHex(0xf59e0b);
-        } else {
-          btnApp.classList.remove('has-alerts');
-          hubRingMat.color.setHex(0x0ea5e9);
-          hubCoreMat.color.setHex(0x0ea5e9);
-          hubCoreMat.emissive.setHex(0x0ea5e9);
-        }
+        setApprovalBadge(shownPending);
+        renderDepts();
+        renderSelectedRobot();
 
         renderStock();
         renderApprovalsModal();
@@ -1666,7 +1469,7 @@
         if (!liveCatalog.length) {
           box.innerHTML = '<div class="log-item">' + (getPin()
             ? (catalogLoadedOnce ? 'مفيش أصناف مطابقة للبحث ده.' : 'اضغط «تحديث الحالة الآن» أو ابحث لعرض الأصناف الحقيقية.')
-            : 'احفظ الـ Office Secret PIN في تبويب الربط عشان تظهر أصناف المحل الحقيقية.') + '</div>';
+            : 'احفظ الـ Office Secret PIN في الإعدادات / PIN عشان تظهر أصناف المحل الحقيقية.') + '</div>';
           return;
         }
         box.innerHTML = liveCatalog.map((item) => {
@@ -1686,7 +1489,7 @@
         const statusEl = document.getElementById('catalog-status');
         const pin = getPin();
         if (!pin) {
-          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول'); openSyncTabForPin(); }
+          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في الإعدادات / PIN الأول'); openSyncTabForPin(); }
           renderStock();
           return;
         }
@@ -1714,11 +1517,13 @@
           if (seq !== catalogReqSeq) return;
           if (data && data.status === 'UNAUTHORIZED_REQUEST') {
             if (statusEl) statusEl.textContent = 'الـ PIN مرفوض (UNAUTHORIZED_REQUEST)';
-            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط');
+            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من الإعدادات / PIN');
             openSyncTabForPin();
             return;
           }
           liveCatalog = normalizeCatalog(data).slice(0, query ? 50 : 15);
+          const totalN = data ? Number(pickField(data, ['total', 'total_count', 'catalog_total', 'total_items'])) : NaN;
+          if (!isNaN(totalN) && totalN > 0) document.getElementById('catalog-total').textContent = totalN.toLocaleString('ar-EG') + ' صنف';
           catalogLoadedOnce = true;
           if (statusEl) statusEl.textContent = liveCatalog.length
             ? ('عدد الأصناف المعروضة: ' + liveCatalog.length + (query ? ' — نتيجة «' + query + '»' : ' — أول 15 صنف'))
@@ -1756,7 +1561,7 @@
         opts = opts || {};
         const pin = getPin();
         if (!pin) {
-          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول'); openSyncTabForPin(); }
+          if (!opts.silent) { showToast('اكتب الـ Office Secret PIN في الإعدادات / PIN الأول'); openSyncTabForPin(); }
           return null;
         }
         const url = (syncConfig.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL).trim();
@@ -1778,7 +1583,7 @@
           let data = null;
           try { data = JSON.parse(await res.text()); } catch (e) { data = {}; }
           if (data && data.status === 'UNAUTHORIZED_REQUEST') {
-            if (!opts.silent) { showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط'); openSyncTabForPin(); }
+            if (!opts.silent) { showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من الإعدادات / PIN'); openSyncTabForPin(); }
             return null;
           }
           return data || {};
@@ -1819,8 +1624,7 @@
           window.open(url, '_blank', 'noopener');
         });
         document.getElementById('wa-card-close').addEventListener('click', () => { slot.innerHTML = ''; });
-        const dispatchBtn = document.querySelector('.tab-btn[data-tab="dispatch"]');
-        if (dispatchBtn && !dispatchBtn.classList.contains('active')) dispatchBtn.click();
+        if (isDrawerLayout()) openDrawer('right');
         showToast('الطلب اتأكد — زرار تأكيد الواتساب جاهز');
       }
 
@@ -1852,8 +1656,7 @@
         liveApprovals = normalizeApprovals(data);
         liveApprovalsActive = true;
         const count = (data.count !== undefined && !isNaN(Number(data.count))) ? Number(data.count) : liveApprovals.length;
-        document.getElementById('approval-count').textContent = String(count);
-        document.getElementById('btn-approvals').classList.toggle('has-alerts', count > 0);
+        setApprovalBadge(count);
         if (opts.render) renderLiveApprovals();
         return liveApprovals;
       }
@@ -1911,6 +1714,7 @@
         const err = engineError(data);
         if (err) { slot.innerHTML = '<div class="live-card summary">' + escHtml(err) + '</div>'; return; }
         const d = data.summary || data.data || data;
+        applyKpis(d);
         const ordersN = pickField(d, ['orders_count', 'today_orders', 'orders_today', 'orders', 'total_orders']);
         const sales = pickField(d, ['total_sales', 'sales', 'revenue', 'total_revenue', 'gross_sales']);
         const waste = pickField(d, ['waste_2pct', 'waste', 'waste_egp', 'Waste_2Pct_EGP']);
@@ -2119,8 +1923,8 @@
       }
 
       function openSyncTabForPin() {
-        const btn = document.querySelector('.tab-btn[data-tab="sync"]');
-        if (btn) btn.click();
+        closeDrawers();
+        openModal('modal-settings');
         const el = document.getElementById('office-pin-input');
         if (el) setTimeout(() => el.focus(), 150);
       }
@@ -2135,12 +1939,12 @@
           ? (isCampaign ? (syncConfig.campaignWebhookUrl || CAMPAIGN_WEBHOOK_URL) : (syncConfig.webhookUrl || ORDERS_WEBHOOK_URL))
           : (syncConfig.appsScriptUrl || APPS_SCRIPT_WEBAPP_URL)).trim();
         if (!url.startsWith('https://')) {
-          showToast('تأكد إن رابط المحرك يبدأ بـ https:// في تبويب الربط');
+          showToast('تأكد إن رابط المحرك يبدأ بـ https:// في الإعدادات / PIN');
           return false;
         }
         const pin = getPin();
         if (!pin) {
-          showToast('اكتب الـ Office Secret PIN في تبويب الربط الأول قبل الإرسال');
+          showToast('اكتب الـ Office Secret PIN في الإعدادات / PIN الأول قبل الإرسال');
           addLog('تم إيقاف الإرسال: مفيش PIN محفوظ على الجهاز ده.', 'warn');
           openSyncTabForPin();
           return false;
@@ -2165,7 +1969,7 @@
           try { data = JSON.parse(await res.text()); } catch (e) {}
           if (data && data.status === 'UNAUTHORIZED_REQUEST') {
             addLog('الطلب اترفض: UNAUTHORIZED_REQUEST — الـ PIN غلط أو ناقص.', 'warn');
-            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من تبويب الربط');
+            showToast('الـ PIN غير صحيح (UNAUTHORIZED_REQUEST) — صححه من الإعدادات / PIN');
             openSyncTabForPin();
             return false;
           }
@@ -2499,32 +2303,56 @@
         agentSelect.appendChild(opt);
       });
 
-      // Bottom sheet collapse toggle
-      const bottomSheet = document.getElementById('bottom-sheet');
-      const toggleLabel = document.getElementById('sheet-toggle-label');
-      document.getElementById('sheet-handle').addEventListener('click', () => {
-        const isCollapsed = bottomSheet.classList.toggle('collapsed');
-        toggleLabel.textContent = isCollapsed ? 'فتح اللوحة ▴' : 'طي اللوحة ▾';
-      });
+      agentSelect.addEventListener('change', () => selectAgent(agentSelect.value, { focus: true }));
+      document.getElementById('btn-robot-details').addEventListener('click', () => openAgentModal(selectedAgent));
 
-      // Tabs
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
-          btn.classList.add('active');
-          document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
-        });
-      });
+      // Mobile drawers (right: activity & robot | left: departments & inventory)
+      function isDrawerLayout() { return window.matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 900px)').matches; }
+      function openDrawer(side) {
+        document.body.classList.remove('drawer-right', 'drawer-left');
+        document.body.classList.add('drawer-' + side);
+      }
+      function closeDrawers() { document.body.classList.remove('drawer-right', 'drawer-left'); }
+      document.querySelectorAll('[data-drawer]').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.drawer)));
+      document.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', closeDrawers));
+      document.getElementById('drawer-backdrop').addEventListener('click', closeDrawers);
 
-      // Camera Presets
-      document.querySelectorAll('.cam-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          applyCameraPreset(btn.dataset.cam);
-        });
+      // Floating camera dock
+      document.querySelector('.cam-btn[data-cam="overview"]').addEventListener('click', () => { applyCameraPreset('overview'); document.querySelectorAll('.dept').forEach((x) => x.classList.remove('active')); });
+      document.getElementById('btn-toggle-names').addEventListener('click', (e) => {
+        const hidden = document.body.classList.toggle('hide-names');
+        e.currentTarget.classList.toggle('active', hidden);
       });
+      document.getElementById('btn-auto-rotate').addEventListener('click', (e) => {
+        autoRotate = !autoRotate;
+        e.currentTarget.classList.toggle('active', autoRotate);
+      });
+      document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(0.8));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1.25));
+      document.getElementById('btn-center-cam').addEventListener('click', () => camDesiredTarget.set(0, 0, 0));
+      document.getElementById('btn-maximize').addEventListener('click', (e) => {
+        const on = document.body.classList.toggle('stage-max');
+        e.currentTarget.classList.toggle('active', on);
+        closeDrawers();
+        setTimeout(sizeRenderer, 60);
+      });
+      document.getElementById('hub-chip').addEventListener('click', () => document.getElementById('btn-approvals').click());
+      document.getElementById('btn-settings').addEventListener('click', () => openModal('modal-settings'));
+
+      // Top quick search -> live catalog search
+      (function () {
+        const tsi = document.getElementById('top-search-input');
+        let tt = null;
+        const run = () => {
+          const q = tsi.value.trim();
+          const csi = document.getElementById('catalog-search-input');
+          csi.value = q;
+          searchCatalog(q, { silent: false });
+          if (isDrawerLayout()) openDrawer('left');
+        };
+        tsi.addEventListener('input', () => { clearTimeout(tt); tt = setTimeout(run, 500); });
+        tsi.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(tt); run(); } });
+      })();
 
       // Workflow triggers
       document.getElementById('btn-sim-order').addEventListener('click', runStandardOrderFlow);
@@ -2675,8 +2503,8 @@
         const isLive = syncConfig.mode === 'live';
         btnToggleMode.textContent = isLive ? 'Live Mode' : 'Demo Mode';
         btnToggleMode.classList.toggle('active', isLive);
-        modeBadge.textContent = isLive ? (syncConfig.engine === 'n8n_cloud' ? 'ربط n8n حي' : 'المحرك الدائم حي') : 'محاكاة Demo';
-        modeBadge.classList.toggle('live', isLive);
+        document.getElementById('mode-badge-text').textContent = isLive ? (syncConfig.engine === 'n8n_cloud' ? 'مباشر الآن • n8n' : 'مباشر الآن') : 'محاكاة Demo';
+        modeBadge.classList.toggle('demo', !isLive);
       }
 
       btnToggleMode.addEventListener('click', () => {
@@ -2698,6 +2526,8 @@
         syncConfigUI();
         showToast(newPin ? 'تم حفظ الإعدادات والـ PIN على الجهاز ده' : 'تم حفظ إعدادات الربط');
         refreshLiveApprovals({ silent: true });
+        refreshKpis();
+        if (getPin()) { searchCatalog('', { silent: true }); loadRecentOrders({ silent: true }); }
       });
 
       document.getElementById('btn-pull-state').addEventListener('click', async () => {
@@ -2774,40 +2604,51 @@
         camera.position.z = camTarget.z + spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
         camera.lookAt(camTarget);
 
-        // Central CEO Hub rotation
-        hubCore.rotation.y = now * 0.0012;
-        hubCore.position.y = 0.72 + Math.sin(now * 0.0025) * 0.07;
+        if (autoRotate && !isDragging) desiredSpherical.theta += 0.0022;
 
-        // Animate Agents & Update Projected Labels
+        // Central approval hub
+        hubCore.rotation.y = now * 0.0012;
+        hubCore.position.y = 0.7 + Math.sin(now * 0.0025) * 0.06;
+
+        // Robots: breathing, typing, blinking + projected labels
+        const cw = container.clientWidth, ch = container.clientHeight;
         Object.keys(AGENT_META).forEach((id, idx) => {
           const mesh = deskMeshes[id];
           const st = officeState.agents_registry[id].status;
           const t = now * 0.003 + idx;
-
+          mesh.body.scale.y = 1 + Math.sin(t * 0.9) * 0.025;
+          mesh.headG.position.y = 0.82 + Math.sin(t * 0.9) * 0.012;
           if (st === 'WORKING') {
-            mesh.robot.position.y = 0.08 + Math.abs(Math.sin(t * 2.2)) * 0.12;
-            mesh.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.05);
+            mesh.arms[0].rotation.x = Math.sin(now * 0.028 + idx) * 0.22;
+            mesh.arms[1].rotation.x = Math.sin(now * 0.028 + idx + 1.6) * 0.22;
+            mesh.headG.rotation.z = Math.sin(t * 1.4) * 0.05;
+            mesh.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
           } else if (st === 'WAITING_APPROVAL') {
-            mesh.robot.position.y = 0.08 + Math.sin(t * 1.5) * 0.04;
-            const pulse = 1 + Math.sin(now * 0.008) * 0.14;
-            mesh.ring.scale.setScalar(pulse);
-            mesh.beacon.scale.setScalar(1 + Math.sin(now * 0.01) * 0.35);
+            mesh.arms[0].rotation.x = 0; mesh.arms[1].rotation.x = 0;
+            mesh.headG.rotation.z = Math.sin(t * 2.2) * 0.12;
+            mesh.ring.scale.setScalar(1 + Math.sin(now * 0.008) * 0.14);
+            mesh.beacon.scale.setScalar(1 + Math.sin(now * 0.01) * 0.4);
           } else {
-            mesh.robot.position.y = 0.08 + Math.sin(t * 0.6) * 0.02;
+            mesh.arms[0].rotation.x = 0; mesh.arms[1].rotation.x = 0;
+            mesh.headG.rotation.z = Math.sin(t * 0.5) * 0.03;
             mesh.ring.scale.setScalar(1);
             mesh.beacon.scale.setScalar(1);
           }
+          // Blink
+          if (now > mesh.blinkAt) {
+            const k = (now - mesh.blinkAt) / 140;
+            const sy = k < 1 ? Math.max(0.1, Math.abs(1 - 2 * k)) : 1;
+            mesh.eyeL.scale.y = sy; mesh.eyeR.scale.y = sy;
+            if (k >= 1) mesh.blinkAt = now + 2200 + Math.random() * 3800;
+          }
 
-          // Project 3D anchor above robot head to 2D screen
-          projVec.set(AGENT_META[id].pos[0], 1.55, AGENT_META[id].pos[2]);
+          projVec.set(AGENT_META[id].pos[0] - 0.3, 2.05, AGENT_META[id].pos[2]);
           projVec.project(camera);
           const lbl = labelElements[id];
-          if (projVec.z < 1) {
-            const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
-            const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+          if (projVec.z < 1 && Math.abs(projVec.x) < 1.15 && Math.abs(projVec.y) < 1.15) {
             lbl.style.display = 'flex';
-            lbl.style.left = x + 'px';
-            lbl.style.top = y + 'px';
+            lbl.style.left = ((projVec.x * 0.5 + 0.5) * cw) + 'px';
+            lbl.style.top = ((-projVec.y * 0.5 + 0.5) * ch) + 'px';
           } else {
             lbl.style.display = 'none';
           }
@@ -2833,18 +2674,25 @@
         renderer.render(scene, camera);
       }
 
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
+      window.addEventListener('resize', sizeRenderer);
+      if (window.ResizeObserver) new ResizeObserver(sizeRenderer).observe(container);
+      window.addEventListener('orientationchange', () => setTimeout(sizeRenderer, 250));
 
       // Initialize
       syncConfigUI();
       syncVisuals();
       renderLogs();
+      selectAgent('secretary_openclaw');
+      if (getPin()) {
+        setTimeout(() => { searchCatalog('', { silent: true }); loadRecentOrders({ silent: true }); refreshKpis(); }, 900);
+      } else {
+        renderStock();
+        loadRecentOrders({ silent: true });
+      }
+      setInterval(() => { if (!document.hidden) refreshKpis(); }, 300000);
       requestAnimationFrame(animate);
     })();
   </script>
 </body>
 </html>
+
