@@ -125,7 +125,7 @@
     /* ---------- Stage ---------- */
     .stage {
       position: relative; overflow: hidden; border-radius: 22px;
-      background: radial-gradient(120% 90% at 50% 35%, #ffffff 0%, #eef3fa 55%, #e3eaf4 100%);
+      background: radial-gradient(120% 90% at 50% 35%, #d3dfec 0%, #c7d5e5 55%, #b9c9dc 100%);
       border: 1px solid var(--line); box-shadow: var(--shadow);
       min-height: 280px;
     }
@@ -150,9 +150,9 @@
       display: flex; align-items: center; gap: 6px;
       background: rgba(255,255,255,0.96); border: 1px solid var(--line);
       box-shadow: 0 2px 8px rgba(15,23,42,0.12);
-      border-radius: 10px; padding: 3px 9px; font-size: 11px; font-weight: 800; color: var(--text);
+      border-radius: 999px; padding: 2px 8px; font-size: 10.5px; font-weight: 800; color: var(--text);
     }
-    .agent-label-state { font-weight: 600; color: var(--muted); font-size: 10px; }
+    .agent-label-state { display: none; }
     .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
     .agent-label.status-WORKING .status-dot { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.22); }
     .agent-label.status-WAITING_APPROVAL .status-dot { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.22); }
@@ -181,6 +181,8 @@
     .cam-btn .ic { font-size: 16px; line-height: 1; }
     .cam-btn.active { background: var(--sky-soft); color: #0369a1; }
     .drawer-fab { display: none; }
+    .cam-btn .short { display: none; }
+    .cam-btn { white-space: nowrap; }
 
     /* ---------- Departments ---------- */
     .dept {
@@ -363,7 +365,14 @@
       .drawer-fab .fab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
       .stage-chip { top: 8px; right: 8px; font-size: 10.5px; padding: 5px 10px; }
       .hub-chip { left: 8px; right: auto; }
-      .cam-btn { min-width: 44px; padding: 5px 7px; font-size: 10px; }
+      .cam-btn { min-width: 0; flex: 1 1 0; padding: 4px 2px; font-size: 9.5px; border-radius: 9px; }
+      .cam-btn .ic { font-size: 14px; }
+      .cam-btn .full { display: none; }
+      .cam-btn .short { display: inline; }
+      .cam-dock { left: 6px; right: 6px; transform: none; max-width: none; gap: 2px; padding: 4px; justify-content: space-between; bottom: 8px; }
+      .agent-tag { font-size: 10px; padding: 2px 7px; gap: 4px; }
+      .status-dot { width: 7px; height: 7px; }
+      .speech { max-width: 130px; font-size: 9.5px; padding: 4px 7px; }
     }
     .drawer-close { display: none; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px; padding: 0 2px 4px; }
     .drawer-close button { background: #fff; border: 1px solid var(--line); border-radius: 10px; width: 34px; height: 34px; font-size: 18px; }
@@ -475,13 +484,13 @@
       <button class="drawer-fab r" type="button" data-drawer="right"><span class="fab-dot"></span>الأنشطة والوكيل</button>
       <button class="drawer-fab l" type="button" data-drawer="left"><span class="fab-dot" style="background:#10b981"></span>الأقسام والمخزن</button>
       <div class="cam-dock" id="cam-dock">
-        <button class="cam-btn active" data-cam="overview" type="button"><span class="ic">🧭</span>نظرة شاملة</button>
-        <button class="cam-btn" id="btn-toggle-names" type="button"><span class="ic">🏷️</span>الأسماء</button>
-        <button class="cam-btn" id="btn-auto-rotate" type="button"><span class="ic">🔄</span>تدوير تلقائي</button>
-        <button class="cam-btn" id="btn-zoom-in" type="button"><span class="ic">➕</span>تقريب</button>
-        <button class="cam-btn" id="btn-zoom-out" type="button"><span class="ic">➖</span>تبعيد</button>
-        <button class="cam-btn" id="btn-center-cam" type="button"><span class="ic">🎯</span>توسيط</button>
-        <button class="cam-btn" id="btn-maximize" type="button"><span class="ic">⛶</span>تكبير العرض</button>
+        <button class="cam-btn active" data-cam="overview" type="button"><span class="ic">🧭</span><span class="full">نظرة شاملة</span><span class="short">شاملة</span></button>
+        <button class="cam-btn" id="btn-toggle-names" type="button"><span class="ic">🏷️</span><span class="full">الأسماء</span><span class="short">الأسماء</span></button>
+        <button class="cam-btn" id="btn-auto-rotate" type="button"><span class="ic">🔄</span><span class="full">تدوير تلقائي</span><span class="short">تدوير</span></button>
+        <button class="cam-btn" id="btn-zoom-in" type="button"><span class="ic">➕</span><span class="full">تقريب</span><span class="short">تقريب</span></button>
+        <button class="cam-btn" id="btn-zoom-out" type="button"><span class="ic">➖</span><span class="full">تبعيد</span><span class="short">تبعيد</span></button>
+        <button class="cam-btn" id="btn-center-cam" type="button"><span class="ic">🎯</span><span class="full">توسيط</span><span class="short">توسيط</span></button>
+        <button class="cam-btn" id="btn-maximize" type="button"><span class="ic">⛶</span><span class="full">تكبير العرض</span><span class="short">تكبير</span></button>
       </div>
     </main>
 
@@ -806,6 +815,8 @@
         { id: 'stock', name: 'المخزن والمحاسبة', icon: '📦', color: 0x10b981, css: '#10b981', soft: '#d1fae5', floor: 0xd3f3e4, x0: -9, x1: -0.45, z0: 0.45, z1: 7, agents: ['accountant_files'] },
         { id: 'marketing', name: 'التسويق والمحتوى', icon: '🎨', color: 0x8b5cf6, css: '#8b5cf6', soft: '#ede9fe', floor: 0xe9e2fb, x0: 0.45, x1: 9, z0: 0.45, z1: 7, agents: ['marketing_skills', 'designer_uiux', 'art_director_impeccable'] }
       ];
+      const DEPT_FLOORS = { admin: 0x1e40af, sales: 0xb4693e, stock: 0x0f766e, marketing: 0x5b21b6 };
+      DEPTS.forEach((d) => { d.floor = DEPT_FLOORS[d.id]; });
       DEPTS.forEach((d) => { d.cx = (d.x0 + d.x1) / 2; d.cz = (d.z0 + d.z1) / 2; });
       const AGENT_POS = {
         secretary_openclaw: [-6.9, -3.2],
@@ -855,11 +866,11 @@
       sizeRenderer();
 
       // Daylight
-      scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe7f1, 0.78));
-      const sun = new THREE.DirectionalLight(0xfffaf0, 0.8);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb3c8, 0.6));
+      const sun = new THREE.DirectionalLight(0xfffaf0, 1.0);
       sun.position.set(9, 18, 11);
       sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.mapSize.set(2048, 2048);
       sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
       sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
       sun.shadow.camera.near = 1; sun.shadow.camera.far = 50;
@@ -872,25 +883,26 @@
 
       // Shared materials
       const M = {
-        base: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
-        baseSide: new THREE.MeshStandardMaterial({ color: 0xe8eef6, roughness: 0.9 }),
-        wall: new THREE.MeshStandardMaterial({ color: 0xfbfcfe, roughness: 0.85 }),
-        wallTrim: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 }),
+        base: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 }),
+        baseSide: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }),
+        wall: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 }),
+        wallTrim: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }),
+        curb: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 }),
         glass: new THREE.MeshStandardMaterial({ color: 0xbfe3ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.35 }),
-        wood: new THREE.MeshStandardMaterial({ color: 0xd2a676, roughness: 0.6 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0xc89b6e, roughness: 0.6 }),
         woodDark: new THREE.MeshStandardMaterial({ color: 0xa87a4c, roughness: 0.65 }),
         whiteMatte: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }),
-        dark: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.2 }),
-        chair: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }),
-        chairDark: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.3 }),
+        dark: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.2 }),
+        chair: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 }),
+        chairDark: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.3 }),
         pot: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 }),
         leaf: new THREE.MeshStandardMaterial({ color: 0x3fa45b, roughness: 0.7 }),
         leaf2: new THREE.MeshStandardMaterial({ color: 0x2f8a4a, roughness: 0.7 }),
-        robot: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.05 }),
+        robot: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.08, emissive: 0xffffff, emissiveIntensity: 0.06 }),
         robotGray: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.2 }),
-        visor: new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.15, metalness: 0.4 }),
+        visor: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.4 }),
         eye: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
-        corridor: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 })
+        corridor: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 })
       };
       function mk(geo, mat, x, y, z, cast, receive) {
         const m = new THREE.Mesh(geo, mat);
@@ -955,10 +967,10 @@
         const floorMat = new THREE.MeshStandardMaterial({ color: d.floor, roughness: d.id === 'sales' ? 0.55 : 0.85 });
         scene.add(mk(new THREE.BoxGeometry(w, 0.08, dz), floorMat, d.cx, 0.04, d.cz, false, true));
         // Rug
-        const rug = mk(new THREE.BoxGeometry(w * 0.55, 0.012, dz * 0.45), new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.95, transparent: true, opacity: 0.18 }), d.cx, 0.087, d.cz + 0.4, false, true);
+        const rug = mk(new THREE.BoxGeometry(w * 0.55, 0.012, dz * 0.45), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.1 }), d.cx, 0.087, d.cz + 0.4, false, true);
         scene.add(rug);
         // Low curb on corridor sides (cutaway feel)
-        const curbMat = M.wallTrim;
+        const curbMat = M.curb;
         if (d.z1 < 0) scene.add(mk(new THREE.BoxGeometry(w, 0.28, 0.1), curbMat, d.cx, 0.14, d.z1 - 0.05));
         if (d.z0 > 0) scene.add(mk(new THREE.BoxGeometry(w, 0.28, 0.1), curbMat, d.cx, 0.14, d.z0 + 0.05));
         if (d.x1 < 0) scene.add(mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x1 - 0.05, 0.14, d.cz - dz * 0.3), mk(new THREE.BoxGeometry(0.1, 0.28, dz * 0.38), curbMat, d.x1 - 0.05, 0.14, d.cz + dz * 0.3));
@@ -1067,9 +1079,9 @@
 
         // Desk (robot faces +x)
         group.add(tag(mk(new THREE.BoxGeometry(0.8, 0.07, 1.5), M.wood, 0.5, 0.72, 0, true, true)));
-        group.add(mk(new THREE.BoxGeometry(0.06, 0.7, 1.4), M.whiteMatte, 0.85, 0.36, 0));
-        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.whiteMatte, 0.5, 0.36, -0.7));
-        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.whiteMatte, 0.5, 0.36, 0.7));
+        group.add(mk(new THREE.BoxGeometry(0.06, 0.7, 1.4), M.woodDark, 0.85, 0.36, 0));
+        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.woodDark, 0.5, 0.36, -0.7));
+        group.add(mk(new THREE.BoxGeometry(0.7, 0.7, 0.06), M.woodDark, 0.5, 0.36, 0.7));
         // Monitor with glowing screen facing the robot
         const screenMat = new THREE.MeshBasicMaterial({ map: screenTex(dept.css, idx % 3) });
         const mon = new THREE.Group();
@@ -1104,8 +1116,15 @@
         const robot = new THREE.Group();
         robot.position.set(-0.3, 0.52, 0);
         robot.rotation.y = Math.PI / 2; // face +x (toward the desk)
+        const deptMat = new THREE.MeshStandardMaterial({ color: dept.color, roughness: 0.35, emissive: dept.color, emissiveIntensity: 0.25 });
         const body = tag(mk(new THREE.CylinderGeometry(0.22, 0.27, 0.46, 20), M.robot, 0, 0.26, 0));
         robot.add(body);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.03, 10, 28), deptMat);
+        band.rotation.x = Math.PI / 2; band.position.y = 0.34;
+        robot.add(band);
+        const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.035, 10, 28), deptMat);
+        baseRing.rotation.x = Math.PI / 2; baseRing.position.y = 0.04;
+        robot.add(baseRing);
         robot.add(mk(new THREE.SphereGeometry(0.27, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.robot, 0, 0.04, 0));
         robot.add(mk(new THREE.CylinderGeometry(0.1, 0.12, 0.08, 14), M.robotGray, 0, 0.53, 0));
         const headG = new THREE.Group();
@@ -1120,10 +1139,10 @@
         headG.add(eyeL, eyeR);
         // Headphones / side antennas
         [-1, 1].forEach((sgn) => {
-          const ear = mk(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 16), M.robotGray, sgn * 0.3, 0, 0);
+          const ear = mk(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 16), deptMat, sgn * 0.3, 0, 0);
           ear.rotation.z = Math.PI / 2;
           headG.add(ear);
-          const earGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.075, 14), new THREE.MeshBasicMaterial({ color: dept.color }));
+          const earGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.075, 14), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
           earGlow.rotation.z = Math.PI / 2; earGlow.position.set(sgn * 0.305, 0, 0);
           headG.add(earGlow);
         });
@@ -1321,6 +1340,7 @@
         saveState();
         syncVisuals();
         if (task && status !== 'IDLE') showBubble(agentId, task);
+        if (status === 'IDLE' && labelElements[agentId]) labelElements[agentId].querySelector('.speech').classList.remove('show');
       }
 
       // ---- Selected robot card / departments / KPIs ----
@@ -1383,15 +1403,16 @@
       }
       function applyKpis(d) {
         if (!d) return;
-        const sales = pickField(d, ['total_sales', 'sales', 'revenue', 'total_revenue', 'gross_sales']);
-        const ordersN = pickField(d, ['orders_count', 'today_orders', 'orders_today', 'orders', 'total_orders']);
-        const profit = pickField(d, ['net_profit', 'profit', 'Net_Profit_EGP']);
+        const sales = pickField(d, ['total_sales', 'sales', 'sales_today', 'today_sales', 'revenue', 'total_revenue', 'gross_sales', 'total_sales_egp', 'Gross_Total_EGP', 'net_sales']);
+        let ordersN = pickField(d, ['orders_count', 'today_orders', 'orders_today', 'orders_today_count', 'confirmed_orders', 'orders', 'total_orders']);
+        if (Array.isArray(ordersN)) ordersN = ordersN.length;
+        const profit = pickField(d, ['net_profit', 'profit', 'net_profit_egp', 'Net_Profit_EGP', 'profit_today']);
         if (sales !== '') document.getElementById('kpi-sales').innerHTML = numTxt(sales) + ' <small>ج</small>';
         if (ordersN !== '' && typeof ordersN !== 'object') document.getElementById('kpi-orders').textContent = numTxt(ordersN);
         if (profit !== '') document.getElementById('kpi-profit').innerHTML = numTxt(profit) + ' <small>ج</small>';
       }
       async function refreshKpis() {
-        if (!getPin() || syncConfig.mode !== 'live' || (syncConfig.engine || 'apps_script_permanent') !== 'apps_script_permanent') return;
+        if (!getPin()) return;
         let today = '';
         try { today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); } catch (e) { today = new Date().toISOString().slice(0, 10); }
         const data = await callEngine('daily_summary', { date: today, low_stock_threshold: 5 }, { silent: true });
@@ -2685,7 +2706,8 @@
       renderLogs();
       selectAgent('secretary_openclaw');
       if (getPin()) {
-        setTimeout(() => { searchCatalog('', { silent: true }); loadRecentOrders({ silent: true }); refreshKpis(); }, 900);
+        refreshKpis();
+        setTimeout(() => { searchCatalog('', { silent: true }); loadRecentOrders({ silent: true }); }, 400);
       } else {
         renderStock();
         loadRecentOrders({ silent: true });
