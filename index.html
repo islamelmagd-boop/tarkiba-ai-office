@@ -843,6 +843,7 @@
       }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       container.appendChild(renderer.domElement);
+      if (!hasWebGL) labelsLayer.style.display = 'none';
 
       function sizeRenderer() {
         const w = Math.max(1, container.clientWidth);
