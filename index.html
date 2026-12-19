@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>مكتب تركيبة الافتراضي 3D — Tarkiba AI Office</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="تركيبة 3D" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
@@ -518,6 +525,18 @@
     .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
     .sum-cell { background: rgba(0,0,0,0.25); border-radius: 10px; padding: 6px 8px; }
     .sum-cell b { display: block; font-size: 15px; }
+    .install-btn { display: none; background: linear-gradient(135deg, #10b981, #0ea5e9); color: #052e16; border: none; }
+    .install-btn.show { display: inline-flex; }
+    .order-card { background: rgba(30,41,59,0.6); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 11.5px; }
+    .order-card .order-top { display: flex; justify-content: space-between; gap: 6px; font-weight: 700; }
+    .order-card .order-items { color: var(--text-muted); margin: 3px 0; }
+    .order-card .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .order-card .btn-solid { padding: 6px 10px; font-size: 11.5px; }
+    .st-pill { border-radius: 999px; padding: 1px 8px; font-size: 10.5px; background: rgba(148,163,184,0.2); }
+    .st-pill.ok { background: rgba(16,185,129,0.25); color: #6ee7b7; }
+    .st-pill.wait { background: rgba(245,158,11,0.25); color: #fcd34d; }
+    .st-pill.bad { background: rgba(239,68,68,0.25); color: #fca5a5; }
+    .live-card.bundle { background: linear-gradient(135deg, rgba(217,70,239,0.18), rgba(14,165,233,0.18)); border: 1px solid rgba(217,70,239,0.5); }
     .mini-form { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
     .mini-form summary { cursor: pointer; font-weight: 700; font-size: 12.5px; color: var(--cyan); }
     .mini-form .input-ctrl { margin-top: 6px; }
@@ -800,6 +819,7 @@
     </div>
 
     <div class="hud-actions">
+      <button id="btn-install-app" class="icon-btn install-btn" type="button" title="تثبيت التطبيق على الموبايل">📲 تثبيت التطبيق على الموبايل</button>
       <button id="btn-approvals" class="icon-btn" type="button" title="طابور الموافقات">
         <span>الموافقات</span>
         <span id="approval-count" class="badge-count">0</span>
@@ -842,6 +862,7 @@
       <!-- Tab 1: Dispatch -->
       <div id="pane-dispatch" class="tab-pane active">
         <div id="wa-confirm-slot"></div>
+        <div id="bundle-slot"></div>
         <div class="quick-grid">
           <button id="btn-sim-order" class="flow-btn primary" type="button">
             <span class="flow-btn-title">طلب واتساب (سعر رسمي)</span>
@@ -899,6 +920,11 @@
               <button id="btn-ai-save" class="btn-solid green" style="flex:1" type="button">حفظ في الكتالوج</button>
             </div>
           </details>
+          <div class="section-sub" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+            <span>آخر 10 طلبات</span>
+            <button id="btn-refresh-orders" class="btn-solid ghost" style="padding:4px 10px;font-size:11px" type="button">تحديث</button>
+          </div>
+          <div id="recent-orders-list"></div>
           <div id="stock-list" class="stock-list"></div>
         </div>
 
@@ -958,6 +984,7 @@
         <h2>بوابة الموافقات (Hard Approval Gate)</h2>
         <button class="close-x" data-close="modal-approvals" type="button">×</button>
       </div>
+      <div id="approval-share-slot" style="padding:0 14px"></div>
       <div id="approvals-modal-body" class="modal-body"></div>
     </div>
   </div>
@@ -1863,6 +1890,7 @@
             showToast(approved ? 'تمت الموافقة ✅' : 'تم الرفض ❌');
             addLog('بوابة الموافقات: ' + (approved ? 'موافقة' : 'رفض') + ' على ' + id, approved ? 'ok' : 'warn');
             if (data.status === 'CONFIRMED' && data.whatsapp_url) showWhatsAppCard(data);
+            if (approved && (data.promo_post_text || data.whatsapp_share_url)) showShareCard(data);
           } else if (err) {
             showToast('المحرك رفض العملية: ' + err);
           }
@@ -1941,6 +1969,153 @@
         const csi = document.getElementById('catalog-search-input');
         if (csi) csi.value = '';
         searchCatalog('', { silent: true });
+      }
+
+      // ---- Recent orders + cancel/return ----
+      function isConfirmedStatus(st) {
+        st = String(st || '').trim().toUpperCase();
+        return st === 'CONFIRMED' || st === 'مؤكد';
+      }
+      function statusPill(st) {
+        const raw = String(st || '—');
+        const up = raw.toUpperCase();
+        let cls = '';
+        if (isConfirmedStatus(raw)) cls = 'ok';
+        else if (up.indexOf('WAIT') !== -1 || raw.indexOf('معلق') !== -1 || up.indexOf('PENDING') !== -1) cls = 'wait';
+        else if (up.indexOf('CANCEL') !== -1 || up.indexOf('RETURN') !== -1 || up.indexOf('REJECT') !== -1 || raw.indexOf('ملغ') !== -1 || raw.indexOf('مرتجع') !== -1) cls = 'bad';
+        return '<span class="st-pill ' + cls + '">' + escHtml(raw) + '</span>';
+      }
+      function itemsText(o) {
+        let items = o.items || o.lines || o.products;
+        if (Array.isArray(items) && items.length) {
+          return items.map((x) => {
+            if (typeof x !== 'object') return String(x);
+            const n = pickField(x, ['name', 'Product_Name', 'product_name', 'sku', 'SKU']);
+            const q = pickField(x, ['qty', 'Qty', 'quantity']);
+            return n + (q !== '' ? ' × ' + q : '');
+          }).join('، ');
+        }
+        if (typeof items === 'string' && items) return items;
+        const n = pickField(o, ['product_name', 'Product_Name', 'name', 'sku', 'SKU']);
+        const q = pickField(o, ['qty', 'Qty', 'quantity']);
+        return n ? n + (q !== '' ? ' × ' + q : '') : '—';
+      }
+      let recentOrders = [];
+      async function loadRecentOrders(opts) {
+        opts = opts || {};
+        const box = document.getElementById('recent-orders-list');
+        if (!box) return;
+        if (!getPin()) { box.innerHTML = '<div class="log-item">احفظ الـ PIN عشان تظهر آخر الطلبات.</div>'; return; }
+        box.innerHTML = '<div class="log-item">جاري تحميل آخر الطلبات…</div>';
+        const data = await callEngine('get_recent_orders', { limit: 10 }, { silent: !!opts.silent });
+        if (!data) { box.innerHTML = '<div class="log-item">تعذر تحميل الطلبات الآن.</div>'; return; }
+        let list = Array.isArray(data) ? data : (data.orders || data.items || data.results || data.data || []);
+        if (!Array.isArray(list)) list = [];
+        recentOrders = list.slice(0, 10).map((o) => ({
+          id: pickField(o, ['order_id', 'Order_ID', 'id']),
+          items: itemsText(o),
+          total: pickField(o, ['net_total', 'Net_Total_EGP', 'total', 'total_egp', 'Gross_Total_EGP', 'gross_total']),
+          status: pickField(o, ['status', 'Order_Status', 'order_status']),
+          time: pickField(o, ['timestamp', 'Timestamp', 'date', 'created_at'])
+        }));
+        renderRecentOrders();
+      }
+      function renderRecentOrders() {
+        const box = document.getElementById('recent-orders-list');
+        if (!recentOrders.length) { box.innerHTML = '<div class="log-item">مفيش طلبات لسه.</div>'; return; }
+        box.innerHTML = recentOrders.map((o) =>
+          '<div class="order-card">' +
+            '<div class="order-top"><span>' + escHtml(o.id || '—') + '</span>' + statusPill(o.status) + '</div>' +
+            '<div class="order-items">' + escHtml(o.items) + '</div>' +
+            '<div class="stock-meta">الإجمالي: ' + numTxt(o.total) + ' ج' + (o.time ? ' • ' + escHtml(o.time) : '') + '</div>' +
+            (isConfirmedStatus(o.status) && o.id
+              ? '<div class="order-actions"><button class="btn-solid red btn-cancel-order" data-id="' + escHtml(o.id) + '" type="button">إلغاء / مرتجع</button></div>'
+              : '') +
+          '</div>'
+        ).join('');
+        box.querySelectorAll('.btn-cancel-order').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (btn.dataset.armed !== '1') {
+              btn.dataset.armed = '1';
+              btn.textContent = 'متأكد؟ اضغط تاني للتنفيذ';
+              showToast('اضغط الزرار تاني خلال 5 ثواني لتأكيد إلغاء ' + btn.dataset.id);
+              setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = 'إلغاء / مرتجع'; } }, 5000);
+              return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'جاري الإلغاء…';
+            const data = await callEngine('cancel_order', { order_id: btn.dataset.id });
+            const err = engineError(data);
+            if (data && !err) {
+              showToast('تم إلغاء / إرجاع الطلب ' + btn.dataset.id + ' ✅');
+              addLog('مرتجع/إلغاء: ' + btn.dataset.id + (data.status ? ' — ' + data.status : ''), 'warn');
+            } else if (err) {
+              showToast('المحرك رفض الإلغاء: ' + err);
+            }
+            const csi = document.getElementById('catalog-search-input');
+            searchCatalog(csi ? csi.value.trim() : '', { silent: true });
+            loadRecentOrders({ silent: true });
+          });
+        });
+      }
+
+      // ---- Campaign bundle card + share after approval ----
+      function showBundleCard(data) {
+        const slot = document.getElementById('bundle-slot');
+        if (!slot) return;
+        const b = data.bundle || data.offer || data.proposed_bundle || data.package || data;
+        const title = pickField(b, ['bundle_name', 'offer_title', 'title', 'name']) || 'عرض باكدج مقترح';
+        let items = b.items || b.products || b.skus || [];
+        if (!Array.isArray(items)) items = [];
+        const itemsHtml = items.length ? items.map((x) => '<div>• ' + escHtml(typeof x === 'object' ? (pickField(x, ['name', 'Product_Name', 'sku', 'SKU']) + (pickField(x, ['qty', 'quantity']) !== '' ? ' × ' + pickField(x, ['qty', 'quantity']) : '')) : x) + '</div>').join('') : '';
+        const price = pickField(b, ['bundle_price', 'offer_price', 'price', 'proposed_price']);
+        const oldP = pickField(b, ['original_price', 'old_price', 'regular_total', 'regular_price']);
+        const margin = pickField(b, ['margin_pct', 'profit_margin', 'margin']);
+        const preview = pickField(b, ['promo_post_text', 'post_text', 'caption']);
+        const st = data.status || '';
+        slot.innerHTML = '<div class="live-card bundle">' +
+          '<div class="live-card-head"><span>🎁 ' + escHtml(title) + (data.campaign_id ? ' — ' + escHtml(data.campaign_id) : '') + '</span><button type="button" id="bundle-close" aria-label="إغلاق">×</button></div>' +
+          itemsHtml +
+          (price !== '' ? '<div style="margin-top:4px">سعر الباكدج: <b>' + numTxt(price) + ' ج</b>' + (oldP !== '' ? ' بدل ' + numTxt(oldP) + ' ج' : '') + (margin !== '' ? ' • هامش ' + escHtml(margin) : '') + '</div>' : '') +
+          (preview ? '<div class="wa-summary" style="margin-top:6px">' + escHtml(preview) + '</div>' : '') +
+          (st ? '<div style="margin-top:4px">الحالة: ' + statusPill(st) + (String(st).toUpperCase() === 'WAITING_APPROVAL' ? ' — راجعه من زرار «الموافقات»' : '') + '</div>' : '') +
+          (data.message ? '<div class="stock-meta" style="margin-top:4px">' + escHtml(data.message) + '</div>' : '') +
+        '</div>';
+        document.getElementById('bundle-close').addEventListener('click', () => { slot.innerHTML = ''; });
+        refreshLiveApprovals({ silent: true });
+      }
+      function safeShareUrl(u) {
+        u = String(u || '').trim();
+        return /^(https:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\/|whatsapp:\/\/)/i.test(u) ? u : '';
+      }
+      async function copyText(t) {
+        try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            const ok = document.execCommand('copy'); ta.remove(); return ok;
+          } catch (e2) { return false; }
+        }
+      }
+      function showShareCard(data) {
+        const slot = document.getElementById('approval-share-slot');
+        if (!slot) return;
+        const text = String(data.promo_post_text || '');
+        const url = safeShareUrl(data.whatsapp_share_url);
+        slot.innerHTML = '<div class="live-card wa" style="margin-top:10px">' +
+          '<div class="live-card-head"><span>📣 بوست العرض جاهز</span><button type="button" id="share-close" aria-label="إغلاق">×</button></div>' +
+          (text ? '<div class="wa-summary">' + escHtml(text) + '</div>' : '') +
+          '<div class="form-row">' +
+            (url ? '<button id="share-wa" class="btn-solid green" style="flex:1" type="button">مشاركة بوست العرض على واتساب</button>' : '') +
+            (text ? '<button id="share-copy" class="btn-solid ghost" style="flex:1" type="button">نسخ النص</button>' : '') +
+          '</div>' +
+        '</div>';
+        document.getElementById('share-close').addEventListener('click', () => { slot.innerHTML = ''; });
+        if (url) document.getElementById('share-wa').addEventListener('click', () => window.open(url, '_blank', 'noopener'));
+        if (text) document.getElementById('share-copy').addEventListener('click', async () => {
+          showToast((await copyText(text)) ? 'تم نسخ نص البوست ✅' : 'تعذر النسخ — انسخه يدوياً');
+        });
       }
 
       function openSyncTabForPin() {
@@ -2080,7 +2255,9 @@
       function runMarketCampaignFlow() {
         addLog('بدأ مسار السوق والعروض: الباحث يجمع شكاوى وطلبات جروبات العبور.', 'info');
         showToast('بدأ مسار عرض سوق جديد');
-        sendToWebhookIfLive('market_offer_flow', { trigger: 'manual_mobile_dispatch' });
+        sendToWebhookIfLive('market_offer_flow', { trigger: 'manual_mobile_dispatch' }, { route: 'campaign' }).then((d) => {
+          if (d && typeof d === 'object') showBundleCard(d);
+        });
 
         setAgentStatus('researcher_reach', 'WORKING', 'إعداد ورقة سوق من 3 نقاط لجروبات العبور', 'marketing_skills');
 
@@ -2379,6 +2556,37 @@
         openModal('modal-approvals');
       });
 
+      // Recent orders refresh
+      document.getElementById('btn-refresh-orders').addEventListener('click', () => loadRecentOrders({ silent: false }));
+
+      // PWA: service worker + install button
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+      }
+      let deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install-app');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        installBtn.classList.add('show');
+      });
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try {
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') showToast('جاري تثبيت «تركيبة 3D» على الموبايل ✅');
+        } catch (e) {}
+        deferredInstallPrompt = null;
+        installBtn.classList.remove('show');
+      });
+      window.addEventListener('appinstalled', () => {
+        installBtn.classList.remove('show');
+        showToast('تم تثبيت التطبيق — هتلاقيه على الشاشة الرئيسية');
+      });
+
       // Daily close, add-item form, approvals auto-refresh
       document.getElementById('btn-daily-summary').addEventListener('click', runDailySummary);
       document.getElementById('btn-ai-save').addEventListener('click', saveCatalogItem);
@@ -2496,6 +2704,7 @@
         const csi = document.getElementById('catalog-search-input');
         if (csi) csi.value = '';
         searchCatalog('', { silent: false });
+        loadRecentOrders({ silent: true });
         const url = stateUrlInput.value.trim();
         if (!url.startsWith('https://')) {
           return;
@@ -2531,6 +2740,7 @@
         const stateTabBtn = document.querySelector('.tab-btn[data-tab="state"]');
         if (stateTabBtn) stateTabBtn.addEventListener('click', () => {
           if (getPin() && !csi.value.trim()) searchCatalog('', { silent: true });
+          if (getPin()) loadRecentOrders({ silent: true });
           else renderStock();
         });
       })();
